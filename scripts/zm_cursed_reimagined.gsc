@@ -7,11 +7,12 @@
 //  - Pack-a-Punch: max level IV; the PaP level sets the weapon's rarity
 //    (I blue, II purple, III legendary, IV ultra).
 //  - Armor: no starting armor (a saved-round load keeps its saved armor);
-//    normal zombies (boss fights included): built-in Turtle Shell (back
-//    hits fully absorbed); front hits: no armor without a Jugger-Nog major
+//    normal zombies outside boss fights: built-in Turtle Shell (back hits
+//    fully absorbed); front hits: no armor without a Jugger-Nog major
 //    augment, stock x0.70 with any other major, x0.85 with Turtle Shell;
-//    specials / elites / bosses use stock BO7 armor; armor damage follows
-//    the real round up to level.cursed_armor_cap_round.
+//    specials / elites and every hit during a boss fight use stock BO7
+//    armor (Dancing Arnie: normal zombies keep hard armor in boss fights);
+//    armor damage follows the real round up to level.cursed_armor_cap_round.
 //  - Zombie attack damage: normal zombies always use the round-11 tier;
 //    other enemies use it in rounds 1-10 only.
 //  - Zombie speed: no super sprinters outside boss fights (capped to sprint).
@@ -26,17 +27,18 @@
 //    box from round 1 (level.cursed_box_ww_copies copies); in Mister Peeks
 //    Mayhem the Ray Gun / Mk 2 chance is reduced (level.cursed_peeks_raygun_keep).
 //  - Aether Tools removed everywhere (T.E.D.D. chests give the tier's Aether
-//    Crystal instead). Field Upgrades always cost 40 kills.
+//    Crystal instead). Field Upgrades have a fixed kill cost each (no increase).
 //  - Wonder Weapons: map Wonder Weapons one-hit normal and armored zombies
 //    at PaP III+ and deal x1.7 to other non-boss enemies at PaP IV; LGM-1
 //    PaP IV saucer strike; Ray Gun / Mk 2 x2 (PaP I-III) and x2.5 (PaP IV).
-//  - Legacy (Ultra) box weapons get Pack Mule ammo; box weapons dropped by
-//    a melee keep the Zombie Build; Death Perception has no orange indicator.
+//  - Box weapons dropped by a melee keep the Zombie Build; Death
+//    Perception has no orange indicator.
 //
 // Tunables are the level.cursed_* values set in init() and in each section.
 
 // script_aa3bac81ad4fc8e = stock GobbleGum core (#namespace bgb), referenced
 // by this exact hashed name in stock scripts\mp\zm\points.gsc.
+#using script_4478f81b31480314;
 #using script_aa3bac81ad4fc8e;
 #using scripts\common\ai\aitypes\shared\zombie\zombie_damage;
 #using scripts\common\ai\aitypes\shared\zombie\zombie_utils;
@@ -59,12 +61,15 @@
 #using scripts\mp\magicbox;
 #using scripts\mp\pack_a_punch;
 #using scripts\mp\purchasemenu;
+#using scripts\mp\supers;
 #using scripts\mp\common\utility\game_utility;
+#using scripts\mp\common\utility\musicbank_utility;
 #using scripts\mp\common\utility\lui_game_event_aggregator;
 #using scripts\mp\wallbuy;
 #using scripts\mp\weaponmetadata;
 #using scripts\mp\zm\systems\zm_armor;
 #using scripts\mp\zm\systems\zm_round_spawning;
+#using scripts\mp\zm\zm_player;
 #using scripts\mp\zm\zm_utility;
 
 #namespace bo7_cursed_fresh;
@@ -109,6 +114,48 @@ function init()
     }
 
     level thread maintain_pap_and_starting_armor();
+    // Field Upgrades: fixed cost per Field Upgrade (see section).
+    // TEST: 1 = Field Upgrade charge readout on screen (cost, charged, kills
+    // left). 0 = off.
+    level.cursed_fu_debug = 0;
+    level thread cursed_fu_setup();
+    // Fire Sale: the extra boxes can be used right away (see section).
+    level thread firesale_instant_boxes();
+    // Box weapons (see section). 1 = on, 0 = stock.
+    level.cursed_box_no_wall_weapons = 1;
+    // Revive system (code in zm_relic_rebalance.gsc, "CURSED REIMAGINED REVIVE
+    // SYSTEM"): self revives only from Quick Revive in solo (3, +1 with
+    // Emergency Medkit), in co-op only 1 with Emergency Medkit + Quick Revive,
+    // no kits from loot / crafting / T.E.D.D.,
+    // solo Quick Revive without power. 1 = on, 0 = stock.
+    level.cursed_revive = 1;
+    // Round transition (see ROUND TRANSITION SYNC): the round-end music and
+    // effects start on the last kill instead of 3 s later; the transition
+    // stays as long as stock. 1 = on, 0 = stock.
+    // Round timeout (see NO ROUND TIMEOUT): 1 = the last zombies of a round
+    // are never killed off by the stock timer. 0 = stock (killed after 10 min).
+    level.cursed_no_round_timeout = 1;
+    level thread no_round_timeout();
+    level.cursed_round_sync = 1;
+    level.cursed_round_sync_time = 3;
+    level thread round_sync_install();
+    // Mister Peeks headphones (song Easter egg) can be used again this many
+    // rounds after the song played. 0 = stock (once per match).
+    level.cursed_headphones_rounds = 5;
+    // Debug: 1 = write the headphones steps to kronos/cursedlog/headphones.json.
+    level.cursed_hp_debug = 0;
+    level thread headphones_retoggle();
+    // GobbleGum machine (see GOBBLEGUM MACHINE - BO3 PRICES): price of the
+    // 1st / 2nd / 3rd gum each round, then wait for the next round.
+    level.cursed_bgb_prices = [ 0, 1500, 4500 ];
+    level thread bgb_bo3_install();
+    // 1 = every box weapon has the same chance (classic zombies), 0 = stock
+    // class weights.
+    level.cursed_box_equal = 1;
+    // % of box rolls where wall-buy weapons are allowed. 0 = removed,
+    // 100 = like any other box weapon.
+    level.cursed_box_wall_chance = 0;
+    level thread box_no_wall_weapons();
     level thread bind_armor_walls();
     level thread no_super_sprinters(); // no super sprinters outside boss fights
     // Extra % chance per box use to force the map's own Wonder Weapon.
@@ -133,7 +180,8 @@ function init()
     level.cursed_shell_front_mult = 0.85;
     level.cursed_front_armor_mult = 0.70;
     // Hard armor (Relic Rebalance's Dancing Arnie sets level.rr_arnie_hard_armor):
-    // Turtle Shell front = stock x this, other majors = no front armor.
+    // Turtle Shell front = stock x this, other majors = no front armor, and in
+    // boss fights only non-normal attackers use stock armor.
     level.cursed_arnie_shell_front_mult = 0.5;
     level thread install_early_round_damage_tier();
 
@@ -168,14 +216,11 @@ function init()
     level callback::add( "on_round_end", &on_round_end_lock_wallbuys );
     level thread lock_wallbuys_green_init();
     level thread lock_magicbox_green();
-    level thread legacy_pack_mule_init();
-    level callback::add( "magicbox_purchase", &legacy_pack_mule_on_box_purchase );
     level callback::add( #"item_spawn_allowed", &veto_aether_tool_spawn );
     // T.E.D.D. task chests: Aether Tool slots -> tier Aether Crystal.
     level callback::add( "teddtask_complete", &tedd_rewards_no_tools );
     level callback::add( #"item_spawn_begin", &keep_build_on_box_drop );
 
-    logstring( "[BO7 Cursed Fresh] Initialized Cursed-only rules" );
 }
 
 // -------------------- PACK-A-PUNCH --------------------
@@ -278,18 +323,23 @@ function private maintain_pap_and_starting_armor()
         // has an entry for the next rarity (can_player_use_type); empty =
         // the store picks another item instead (no wasted purchase).
         level.var_a90df52f7134ce0 = [];
-        // Field Upgrades always need 40 kills.
-        // field_upgrades::function_547d8d27c323ad0() (the points-needed func
-        // ZM puts on every Field Upgrade) returns level.var_750a1cea39c9abc8
-        // when it is a number, else bundle pointsNeeded + player.superincreasecost.
-        // on_field_upgrade_used() adds level.var_d8c17916fed09937 (gametype
-        // bundle: 10 in Cursed) to superincreasecost after every use.
-        // TEDD tasks temporarily set level.var_750a1cea39c9abc8 to 4 / 20 and
-        // back to undefined, so it is only filled in while it is not a number.
+        // Field Upgrades (v10.0, back to the stock cost path that worked
+        // with the old fixed 40): stock cost = bundle pointsNeeded +
+        // player.superincreasecost. var_d8c17916fed09937 (added to
+        // superincreasecost after each use) stays 0, and superincreasecost
+        // is set so the total is the chart cost for the equipped one.
+        // TEDD tasks still work (level.var_750a1cea39c9abc8 wins while set).
         level.var_d8c17916fed09937 = 0;
-        if ( !isnumber( level.var_750a1cea39c9abc8 ) )
+        if ( level.var_750a1cea39c9abc8 === 40 )
         {
-            level.var_750a1cea39c9abc8 = 40;
+            level.var_750a1cea39c9abc8 = undefined;   // older builds forced 40
+        }
+        if ( isdefined( level.players ) )
+        {
+            foreach ( p in level.players )
+            {
+                p cursed_fu_set_cost();
+            }
         }
 
         // The no-armor *modifier* also disables purchases. Keep it off.
@@ -324,10 +374,6 @@ function private on_player_spawned( params )
 
     // Classic knife (Mocha Maul) - see section at the end.
     self thread classic_knife_on_spawn();
-
-    // Pack Mule ammo on legacy (Ultra) box weapons - see section at the end.
-    // Disabled: replaced by zm_pack_mule_legacy_only.gsc (built-in, legacy only).
-    // self thread legacy_pack_mule_watch();
 }
 
 // Ends the saved-armor window once round logic has started.
@@ -612,7 +658,6 @@ function private ensure_map_wonder_list()
     list_bundle = getscriptbundle( hashcat( %"itemspawnlist:", map_list ) );
     if ( !isdefined( list_bundle ) || !isarray( list_bundle.itementries ) )
     {
-        logstring( "[BO7 Cursed Fresh] Map Wonder Weapon list not found: " + map_list );
         return;
     }
     level.var_8b6bf63f61fe01f9 = map_list;
@@ -627,7 +672,6 @@ function private ensure_map_wonder_list()
             level.var_c5111f0d24e5789a = arraycombineunique( level.var_c5111f0d24e5789a, [ s_itementry.itemspawnentry ] );
         }
     }
-    logstring( "[BO7 Cursed Fresh] Map Wonder Weapon list in the Mystery Box: " + map_list );
 }
 
 function private set_map_wonder_limit( item_name, limit )
@@ -734,10 +778,7 @@ function private install_starting_1911_build_hook()
     {
         waitframe();
     }
-    if ( !try_hook_add_base_attachments() )
-    {
-        logstring( "[BO7 Cursed Fresh] level.addbaseattachments not found; 1911 Zombie Build not applied" );
-    }
+    try_hook_add_base_attachments();
 }
 
 function private try_hook_add_base_attachments()
@@ -867,7 +908,6 @@ function private install_early_round_damage_tier()
     }
     if ( !utility::issharedfuncdefined( #"zombie", #"hash_e27e55920dabe660" ) )
     {
-        logstring( "[BO7 Cursed Fresh] Zombie damage scaling func not found; early-round tier not applied" );
         return;
     }
     if ( istrue( level.cursed_damage_tier_hooked ) )
@@ -1482,7 +1522,6 @@ function private pap_level_rarity( w, pap_level )
             ultra = zombie_damage::function_6786d0923b8261db( w, "MOD_RIFLE_BULLET", "yellow" );
             if ( isdefined( legendary ) && isdefined( ultra ) && ultra < legendary )
             {
-                logstring( "[BO7 Cursed Fresh] Ultra multiplier below Legendary for this weapon; keeping Legendary at PaP IV" );
                 return 4;
             }
             return 5;
@@ -2222,10 +2261,6 @@ function private tedd_cache_replace_tools( cache, n_tier )
         {
             common_cache::cache_additem( cache, crystal );
         }
-        else
-        {
-            logstring( "[BO7 Cursed Fresh] TEDD reward: no Aether Crystal for tier " + n_tier + "; Aether Tool slot left empty" );
-        }
     }
 }
 
@@ -2441,124 +2476,6 @@ function private keep_build_on_box_drop( params )
     if ( isdefined( favoriteweapon ) )
     {
         spawnoptions.weapon = favoriteweapon;
-    }
-}
-
-// ---------- PACK MULE FOR LEGACY (ULTRA) WEAPONS ----------
-// Verified in the BO7 dump:
-//  - Pack Mule (#"z_mod_pack_mule") changes ONE value: every refill /
-//    pickup / ammo purchase asks utility::get_max_stock_ammo( weapon,
-//    has_pack_mule ), which returns weaponmaxammo() with Pack Mule and
-//    weaponstartammo() without it (gamemode flag var_1976506fada1193b).
-//    Call sites: full_ammo.gsc (Max Ammo), wallbuy.gsc, common_item_weapon /
-//    common_item_ammo (pickups, ammo), pack_a_punch.gsc, zm_laststand.gsc.
-//  - Those calls pass no weapon to the perk/augment check, so the check
-//    itself cannot be answered per weapon. Instead the result is applied
-//    per weapon: when a legacy weapon's reserve has just been refilled to
-//    the normal maximum, it is raised to the Pack Mule maximum.
-//  - Legacy weapons = the box's legacy list, level.var_d46bd3e7f2f3e08e
-//    (item entries, magicbox.gsc); their item bundles give .baseweapon.
-// Nothing else changes: Mule Kick and all its augments (including the real
-// Pack Mule, which then covers every weapon) work exactly as stock.
-
-function private legacy_pack_mule_init()
-{
-    level endon( #"game_ended" );
-    utility::flag_wait( "setup_magicbox_weapons" );
-    utility::flag_wait( "magicbox_ready" );
-    level.cursed_legacy_weapons = [];
-    if ( !isdefined( level.var_d46bd3e7f2f3e08e ) )
-    {
-        return;
-    }
-    foreach ( item_entry in level.var_d46bd3e7f2f3e08e )
-    {
-        bundle = getscriptbundle( item_entry );
-        if ( isdefined( bundle ) && isdefined( bundle.baseweapon ) )
-        {
-            level.cursed_legacy_weapons[ bundle.baseweapon ] = 1;
-        }
-    }
-}
-
-// self = player. Light check (0.25 s) that only acts on a refill: the
-// reserve went UP and landed exactly on the normal maximum - the value every
-// stock refill sets without Pack Mule. Shooting / reloading only lower the
-// reserve, so this can never refill ammo by itself.
-// Mystery Box pickups fire callback "magicbox_purchase" (self =
-// player) with params.islegacyweapon (the box's var_c472ba9c1811f8cf flag)
-// and params.objweapon. That flag is the authoritative "legacy weapon" mark,
-// so the weapon is remembered for this player.
-function private legacy_pack_mule_on_box_purchase( params )
-{
-    if ( !supported_mode() || !isplayer( self ) || !isdefined( params ) || !istrue( params.islegacyweapon ) )
-    {
-        return;
-    }
-    if ( isdefined( params.objweapon ) && isweapon( params.objweapon ) && isdefined( params.objweapon.basename ) )
-    {
-        if ( !isdefined( self.cursed_legacy_owned ) )
-        {
-            self.cursed_legacy_owned = [];
-        }
-        self.cursed_legacy_owned[ params.objweapon.basename ] = 1;
-    }
-}
-
-function private legacy_pack_mule_is_legacy( w )
-{
-    if ( isdefined( self.cursed_legacy_owned ) && istrue( self.cursed_legacy_owned[ w.basename ] ) )
-    {
-        return true;
-    }
-    return isdefined( level.cursed_legacy_weapons ) && istrue( level.cursed_legacy_weapons[ w.basename ] );
-}
-
-// self = player. Light check (0.25 s) that only acts on a refill: the
-// reserve went UP and is at or above the normal maximum
-// (weaponstartammo - what every stock refill gives without Pack Mule) but
-// below the Pack Mule maximum (weaponmaxammo). Shooting / reloading only
-// lower the reserve, so this never adds ammo by itself.
-function private legacy_pack_mule_watch()
-{
-    self notify( #"cursed_legacy_pack_mule" );
-    self endon( #"cursed_legacy_pack_mule" );
-    self endon( #"disconnect" );
-    level endon( #"game_ended" );
-    self.cursed_pm_last = [];
-    self.cursed_pm_prev = [];
-    while ( supported_mode() )
-    {
-        waitframe();
-        if ( !isalive( self ) )
-        {
-            continue;
-        }
-        foreach ( w in self getweaponslistprimaries() )
-        {
-            if ( !isweapon( w ) || isnullweapon( w ) || !isdefined( w.basename ) || !self legacy_pack_mule_is_legacy( w ) )
-            {
-                continue;
-            }
-            stock = self getweaponammostock( w );
-            last = self.cursed_pm_last[ w.basename ];
-            self.cursed_pm_last[ w.basename ] = stock;
-            // New weapon object (pickup / PaP) counts as a refill even when
-            // the reserve number did not go up.
-            changed = !isdefined( self.cursed_pm_prev[ w.basename ] ) || self.cursed_pm_prev[ w.basename ] != w;
-            self.cursed_pm_prev[ w.basename ] = w;
-            if ( !changed && isdefined( last ) && stock <= last )
-            {
-                continue; // no refill
-            }
-            normal_max = weaponstartammo( w );
-            pack_mule_max = weaponmaxammo( w );
-            if ( pack_mule_max > normal_max && stock >= normal_max && stock < pack_mule_max )
-            {
-                self setweaponammostock( w, pack_mule_max );
-                self.cursed_pm_last[ w.basename ] = pack_mule_max;
-            }
-        }
     }
 }
 
@@ -2886,9 +2803,9 @@ function private cursed_plate_mitigation( eattacker )
     return mit;
 }
 
-// Stock BO7 armor (no rework) for every attacker that is not a normal zombie
-// (specials, elites, HVTs, bosses), including projectiles / entities they
-// own. Applies the same in boss fights; normal zombies always use the rework.
+// Stock BO7 armor (no rework) for every hit during a boss fight (without
+// hard armor) and for every attacker that is not a normal zombie (specials,
+// elites, HVTs, bosses, and entities with no AI category).
 function private cursed_hard_armor()
 {
     return istrue( level.rr_arnie_hard_armor );
@@ -2896,6 +2813,12 @@ function private cursed_hard_armor()
 
 function private cursed_armor_stock_hit( eattacker )
 {
+    // Without the relic: every hit during a boss fight uses stock armor.
+    // With hard armor (Dancing Arnie) normal zombies keep hard armor there.
+    if ( !cursed_hard_armor() && isdefined( level.cursed_boss_flags ) && cursed_boss_fight_active() )
+    {
+        return 1;
+    }
     if ( !isdefined( eattacker ) || eattacker == self )
     {
         return 0;
@@ -2905,7 +2828,10 @@ function private cursed_armor_stock_hit( eattacker )
     {
         category = eattacker.owner.aicategory;
     }
-    return isdefined( category ) && category != "normal";
+    // Only normal zombies use the rework. Anything else is stock, including
+    // attackers with no AI category (boss projectiles, hazards and other
+    // scripted entities, e.g. Veytharion's attacks).
+    return !( category === "normal" );
 }
 
 // Jugger-Nog major augments other than Turtle Shell (checked via the
@@ -2932,6 +2858,15 @@ function private cursed_shell_absorb( damage, eattacker, einflictor, smeansofdea
     // Stock: plate mitigation here, stock Turtle Shell block after this hook.
     if ( self cursed_armor_stock_hit( eattacker ) )
     {
+        // Dancing Arnie (hard armor) in a boss fight: stock front, plus the
+        // built-in Turtle Shell on back hits for every setup. Turtle Shell
+        // augment owners already get the stock back block after this hook.
+        if ( cursed_hard_armor() && isdefined( level.cursed_boss_flags ) && cursed_boss_fight_active() && !self cursed_has_shell_augment() && self cursed_is_back_hit( eattacker, einflictor, smeansofdeath ) )
+        {
+            eattacker.cursed_shell_back_hit = 1;
+            eattacker.cursed_shell_back_any = 1;
+            return damage;
+        }
         return damage * self cursed_plate_mitigation( eattacker );
     }
     jugg = utility::callsharedfunc( #"zombie_perks", #"has_zombie_perk", "specialty_juggernog" );
@@ -2978,13 +2913,47 @@ function private cursed_shell_absorb( damage, eattacker, einflictor, smeansofdea
     return front;
 }
 
+// Jugger-Nog + the Turtle Shell augment (the stock back block applies).
+function private cursed_has_shell_augment()
+{
+    return utility::callsharedfunc( #"zombie_perks", #"has_zombie_perk", "specialty_juggernog" ) && utility::callsharedfunc( #"zombie", #"player_has_augment", #"juggernog_turtle_shell" );
+}
+
+// Same back-hit test as the built-in Turtle Shell below (and stock zm_armor):
+// attacker behind the player, no Turtle Shell bypass.
+function private cursed_is_back_hit( eattacker, einflictor, smeansofdeath )
+{
+    if ( !isdefined( eattacker ) || eattacker == self )
+    {
+        return false;
+    }
+    if ( smeansofdeath === "MOD_BLEEDOUT" && istrue( eattacker.var_f968344e6801d0c1 ) )
+    {
+        return false;
+    }
+    if ( istrue( eattacker.ignore_turtle_shell ) || ( isdefined( einflictor ) && istrue( einflictor.ignore_turtle_shell ) ) )
+    {
+        return false;
+    }
+    org = eattacker.turtle_shell_attack_origin ?? eattacker.origin;
+    if ( !isdefined( org ) || org == self.origin )
+    {
+        return false;
+    }
+    return vectordot( vectornormalize( anglestoforward( self.angles ) ), vectornormalize( org - self.origin ) ) <= 0;
+}
+
 // Runs inside zm_armor::armor_damage_post(): armor wear for built-in back hits.
 function private cursed_shell_post( damageabsorbed, attacker, smeansofdeath )
 {
     if ( isdefined( attacker ) && attacker.cursed_shell_back_hit )
     {
         attacker.cursed_shell_back_hit = undefined;
-        if ( isdefined( attacker.type ) && attacker.type == "zombie" )
+        // Boss-fight back hits (Dancing Arnie) get the wear reduction from any
+        // attacker; normal back hits only from zombies, as before.
+        any = istrue( attacker.cursed_shell_back_any );
+        attacker.cursed_shell_back_any = undefined;
+        if ( any || ( isdefined( attacker.type ) && attacker.type == "zombie" ) )
         {
             if ( utility::callsharedfunc( #"zombie_perks", #"has_zombie_perk", "specialty_juggernog" ) )
             {
@@ -3250,5 +3219,1038 @@ function private box_restore_raygun_limits( keys, saved )
         {
             level.a_magicbox_item_limits[ key ] = undefined;
         }
+    }
+}
+
+// =====================================================================
+// FIELD UPGRADES - FIXED KILL COST PER FIELD UPGRADE
+// =====================================================================
+// Stock (field_upgrades.gsc): cost = the bundle's pointsNeeded + 10 more
+// after each use. Stock pointsNeeded: Frost Blast 45, Tesla Storm 50,
+// Energy Mine 50, Healing Aura 65, Mister Peeks 45, Dark Flare 60,
+// Wild Fire 50, Toxic Growth 40, Aether Shroud 70, Frenzied Guard 50.
+// Here each one has its own fixed cost (ones not on the chart: stock).
+function private cursed_fu_cost_table()
+{
+    t = [];
+    t[ "super_aether_shroud" ] = 85;
+    t[ "super_frenzied_guard" ] = 75;
+    t[ "super_healing_aura" ] = 70;
+    t[ "super_frost_blast" ] = 60;
+    t[ "super_wiley_fox" ] = 60;        // Wild Fire
+    t[ "super_mary_paris" ] = 50;       // Mister Peeks
+    t[ "super_tesla_storm" ] = 50;
+    t[ "super_toxic_growth" ] = 70;
+    t[ "super_dark_flare" ] = 40;
+    t[ "super_dark_flare_shadow_ball" ] = 40;   // Dark Flare augment version
+    t[ "super_energy_mine" ] = 40;
+    return t;
+}
+
+// Sets the cost right when a Field Upgrade is equipped (the loop also
+// keeps it set) and starts the test readout.
+function private cursed_fu_setup()
+{
+    level endon( #"game_ended" );
+    if ( !isdefined( level.cursed_fu_costs ) )
+    {
+        level.cursed_fu_costs = cursed_fu_cost_table();
+    }
+    // TEST: 1 = shows Field Upgrade cost / kills left on screen. 0 = off.
+    if ( !isdefined( level.cursed_fu_debug ) )
+    {
+        level.cursed_fu_debug = 0;
+    }
+    level callback::add( "equipped_super", &cursed_fu_equipped );
+    level callback::add( #"player_spawned", &cursed_fu_spawned );
+}
+
+function private cursed_fu_equipped( params )
+{
+    if ( !isdefined( params ) || !isplayer( params.player ) )
+    {
+        return;
+    }
+    params.player cursed_fu_set_cost();
+    if ( istrue( level.cursed_fu_debug ) )
+    {
+        params.player thread cursed_fu_debug_watch();
+    }
+}
+
+function private cursed_fu_spawned( params )
+{
+    if ( isplayer( self ) && istrue( level.cursed_fu_debug ) )
+    {
+        self thread cursed_fu_debug_watch();
+    }
+}
+
+// TEST ONLY (level.cursed_fu_debug = 1): prints the Field Upgrade's name,
+// cost and kills left every time the charge or cost changes, all game.
+// self = player.
+function private cursed_fu_debug_watch()
+{
+    self endon( #"disconnect" );
+    level endon( #"game_ended" );
+    self notify( #"cursed_fu_debug_watch" );
+    self endon( #"cursed_fu_debug_watch" );
+    last = "";
+    last_have = undefined;
+    gain = undefined;
+    fu_logs = 0;
+    while ( istrue( level.cursed_fu_debug ) )
+    {
+        if ( isalive( self ) && isdefined( self.super ) && isdefined( self.super.staticdata ) && isdefined( self.super.staticdata.ref ) && self.super.staticdata.ref != "none" && self.super.staticdata.ref != "" )
+        {
+            needed = self supers_mp::getsuperpointsneeded();
+            have = self supers_mp::getcurrentsuperpoints();
+            // Real charge the last kill gave (Speed Cola's augment should make
+            // it 20% bigger than without it).
+            if ( isdefined( last_have ) && have > last_have && have < needed )
+            {
+                gain = have - last_have;
+                if ( fu_logs < 15 )
+                {
+                    fu_logs++;
+                    cursed_fu_log( "+" + gain + " charge, Speed Cola augment " + ( isdefined( self.zombie_augment_super_bonus ) && istrue( self.zombie_augment_super_bonus[ #"speedcola_faster_field_upgrade" ] ) ) +", faster FU perk " + isdefined( self.perks[ "specialty_faster_field_upgrade" ] ) + ", cap per kill " + ( level.superpointspereventmax ?? "none" ) + " / perk cap " + ( level.var_26c61fbdbc9fc246 ?? "none" ) );
+                }
+            }
+            last_have = have;
+            bonus = isdefined( self.zombie_augment_super_bonus ) && istrue( self.zombie_augment_super_bonus[ #"speedcola_faster_field_upgrade" ] );
+            left = needed - have;
+            if ( left < 0 )
+            {
+                left = 0;
+            }
+            per_kill = isdefined( gain ) && gain > 0 ? gain : 1;
+            kills_left = int( ceil( left / per_kill ) );
+            line = "^3FU ^7" + self.super.staticdata.ref + ": cost ^2" + int( ceil( needed ) ) + "^7, charged " + ( int( have * 100 ) / 100 ) + ", last kill +" + ( int( per_kill * 100 ) / 100 ) + ( bonus ? " ^2(Speed Cola aug)^7" : "" ) + ", ^3" + kills_left + "^7 kills left";
+            if ( line != last )
+            {
+                self iprintln( line );
+                last = line;
+            }
+        }
+        wait 0.25;
+    }
+}
+
+function private cursed_fu_log( text )
+{
+    level.cursed_fu_log_n = ( level.cursed_fu_log_n ?? 0 ) + 1;
+    n = level.cursed_fu_log_n;
+    nengine_store_set( "cursedlog", "f" + ( n < 10 ? "0" : "" ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "fieldupgrade" );
+}
+
+// Stock pointsNeeded of each Field Upgrade (game data, super bundles).
+function private cursed_fu_stock_cost( ref )
+{
+    switch ( ref )
+    {
+        case "super_aether_shroud": return 70;
+        case "super_frenzied_guard": return 50;
+        case "super_healing_aura": return 65;
+        case "super_frost_blast": return 45;
+        case "super_wiley_fox": return 50;
+        case "super_mary_paris": return 45;
+        case "super_tesla_storm": return 50;
+        case "super_toxic_growth": return 40;
+        case "super_dark_flare": return 60;
+        case "super_dark_flare_shadow_ball": return 60;
+        case "super_energy_mine": return 50;
+    }
+    return undefined;
+}
+
+// self = player. Sets superincreasecost so stock cost = chart cost.
+function private cursed_fu_set_cost()
+{
+    if ( !isdefined( self ) || !isdefined( self.super ) || !isdefined( self.super.staticdata ) )
+    {
+        return;
+    }
+    ref = self.super.staticdata.ref;
+    if ( !isdefined( ref ) )
+    {
+        return;
+    }
+    if ( !isdefined( level.cursed_fu_costs ) )
+    {
+        level.cursed_fu_costs = cursed_fu_cost_table();
+    }
+    cost = level.cursed_fu_costs[ ref ];
+    if ( !isdefined( cost ) )
+    {
+        return;   // v10.0: not on the chart: stock
+    }
+    // v10.0: the cost is now read from the chart directly. Stock
+    // field_upgrades.gsc only sets its cost function on the Field Upgrade the
+    // player has at spawn; one given later used the bare bundle pointsNeeded
+    // (superincreasecost was ignored). The function is set on every check,
+    // so the stock one put back at each spawn is replaced again.
+    if ( !( self.super.staticdata.getpointsneededfunc === &cursed_fu_points_needed ) )
+    {
+        self.super.staticdata.getpointsneededfunc = &cursed_fu_points_needed;
+    }
+    // Backup for the stock cost function (bundle pointsNeeded +
+    // superincreasecost): v10.0 reads pointsNeeded from the game's own
+    // bundle, the same way field_upgrades.gsc does (the hard-coded table was
+    // a guess; a wrong guess shifted the cost).
+    base = cursed_fu_bundle_cost( ref );
+    if ( !isdefined( base ) )
+    {
+        base = cursed_fu_stock_cost( ref );
+    }
+    if ( !isdefined( base ) )
+    {
+        return;
+    }
+    inc = self.superincreasecost ?? 0;
+    want = cost - base;
+    if ( inc != want )
+    {
+        self.superincreasecost = want;
+    }
+}
+
+// v10.0: the game's pointsNeeded for a Field Upgrade (same lookup as
+// field_upgrades::get_field_upgrade_points_needed, no #using needed).
+function private cursed_fu_bundle_cost( ref )
+{
+    if ( !isdefined( level.var_b72c376264827891 ) )
+    {
+        supers_mp::setupsuperrefs();
+    }
+    if ( !isdefined( level.var_b72c376264827891 ) || !isdefined( level.var_b72c376264827891[ ref ] ) )
+    {
+        return undefined;
+    }
+    return getscriptbundlefieldvalue( level.var_b72c376264827891[ ref ], "pointsNeeded" );
+}
+
+// v10.0: cost function for chart Field Upgrades (supers_mp::getsuperpointsneeded
+// calls it with self = player). TEDD tasks still win while they set a cost.
+function private cursed_fu_points_needed( superinfo )
+{
+    if ( isnumber( level.var_750a1cea39c9abc8 ) )
+    {
+        return level.var_750a1cea39c9abc8;
+    }
+    ref = isdefined( superinfo ) && isdefined( superinfo.staticdata ) ? superinfo.staticdata.ref : undefined;
+    if ( isdefined( ref ) && isdefined( level.cursed_fu_costs ) && isdefined( level.cursed_fu_costs[ ref ] ) )
+    {
+        return level.cursed_fu_costs[ ref ];
+    }
+    // not on the chart: stock (bundle pointsNeeded + increase)
+    base = isdefined( ref ) ? cursed_fu_bundle_cost( ref ) : undefined;
+    return ( base ?? 1 ) + ( self.superincreasecost ?? 0 );
+}
+
+// =====================================================================
+// FIRE SALE - EXTRA BOXES USABLE RIGHT AWAY
+// =====================================================================
+// Stock magicbox::firesale_start() shows every other box with
+// show_magicbox(), which plays the "arriving" animation and only enables
+// the box's interact 5 s later (utility::delaythread( 5, &enable_interact )).
+// Here the box is made usable as soon as the Fire Sale starts.
+// v10.0: two ways, so it works on every Fire Sale, not just the first:
+//  - the game's own "on_magicbox_shown" callback (end of show_magicbox):
+//    during a Fire Sale the box is shown instantly (show_magicbox( 1 ),
+//    what stock does for a moving box) and its interact enabled;
+//  - a 0.1 s check for the whole Fire Sale as a backup.
+// TEST: level.cursed_firesale_debug = 1 prints, on each Fire Sale, that the
+// watcher runs and each shown box's state 1 s in (set 0 when it works).
+function private firesale_instant_boxes()
+{
+    level endon( #"game_ended" );
+    if ( !isdefined( level.cursed_firesale_debug ) )
+    {
+        level.cursed_firesale_debug = 0;
+    }
+    level callback::add( #"on_magicbox_shown", &firesale_box_shown );
+    level.cursed_firesale_n = 0;
+    while ( supported_mode() )
+    {
+        utility::flag_wait( "powerup_fire_sale_active" );
+        level.cursed_firesale_n++;
+        firesale_debug( "Fire Sale #" + level.cursed_firesale_n + ": watcher running" );
+        start = gettime();
+        reported = 0;
+        while ( utility::flag( "powerup_fire_sale_active" ) )
+        {
+            if ( isdefined( level.a_s_magicboxes ) )
+            {
+                foreach ( s in level.a_s_magicboxes )
+                {
+                    s firesale_box_ready();
+                }
+            }
+            if ( !reported && gettime() - start >= 1000 )
+            {
+                reported = 1;
+                firesale_report();
+            }
+            wait 0.1;
+        }
+    }
+}
+
+// self = s_magicbox (callback from show_magicbox).
+function private firesale_box_shown( params )
+{
+    if ( !supported_mode() || !utility::flag( "powerup_fire_sale_active" ) )
+    {
+        return;
+    }
+    self thread firesale_box_shown_next();
+}
+
+function private firesale_box_shown_next()
+{
+    waitframe();   // show_magicbox has finished
+    self firesale_box_ready();
+}
+
+// self = s_magicbox. Shown box, idle (not open / spinning): instant + usable.
+function private firesale_box_ready()
+{
+    if ( !isdefined( self ) || !istrue( self.b_magicbox_enabled ) || !isdefined( self.mdl_magicbox ) || !isdefined( self.mdl_magicbox.interact ) )
+    {
+        return;
+    }
+    if ( istrue( self.mdl_magicbox.interact.b_opened_magicbox ) )
+    {
+        return;
+    }
+    if ( self.mdl_magicbox getscriptablepartstate( "base" ) == "arriving" )
+    {
+        self magicbox::show_magicbox( 1 );
+    }
+    self.mdl_magicbox.interact magicbox::enable_interact();
+}
+
+function private firesale_report()
+{
+    if ( !istrue( level.cursed_firesale_debug ) || !isdefined( level.a_s_magicboxes ) )
+    {
+        return;
+    }
+    i = 0;
+    foreach ( s in level.a_s_magicboxes )
+    {
+        i++;
+        if ( !isdefined( s ) || !isdefined( s.mdl_magicbox ) || !istrue( s.b_magicbox_enabled ) )
+        {
+            continue;
+        }
+        it = s.mdl_magicbox.interact;
+        text = "box " + i + ( istrue( s.b_current_magicbox ) ? " (current)" : "" ) + ": " + s.mdl_magicbox getscriptablepartstate( "base" );
+        text += " open " + ( isdefined( it ) && istrue( it.b_opened_magicbox ) ? 1 : 0 );
+        text += " spin " + ( s utility::ent_flag( "magicbox_weapon_roulette_active" ) ? 1 : 0 );
+        text += " off " + ( istrue( s.b_magicbox_temp_disabled ) ? 1 : 0 );
+        text += " interact " + ( isdefined( it ) ? 1 : 0 );
+        firesale_debug( text );
+    }
+}
+
+function private firesale_debug( text )
+{
+    if ( !istrue( level.cursed_firesale_debug ) || !isdefined( level.players ) )
+    {
+        return;
+    }
+    foreach ( p in level.players )
+    {
+        if ( isdefined( p ) )
+        {
+            p iprintln( "^3[Fire Sale] ^7" + text );
+        }
+    }
+}
+
+// =====================================================================
+// v10.0 BOX WEAPONS - EQUAL SHARE, NO WALL-BUY WEAPONS (per-map list)
+// =====================================================================
+// Stock picks a class first (main list weights: pistol 10, shotgun 10,
+// SMG 20, AR 20, marksman 12, sniper 8, LMG 10, special 10), then a weapon
+// in that class (all equal), so one weapon's chance depends on its class
+// size. Here every box weapon gets the same share, like classic zombies:
+// right before each box roll (callback "magicbox_used") each weapon is kept
+// with a chance that cancels its class weight (smallest per-weapon share /
+// its own share); the others get box item limit 0 for that roll, and stock
+// setup_magicbox_weapon_array() re-rolls them (function_239d5db0d6aabc4c,
+// up to 10 times). Wall-buy weapons of this map are also kept only on
+// level.cursed_box_wall_chance % of rolls (0 = removed).
+// Wonder rolls (Ray Gun, Ray Gun Mk 2, map Wonder Weapon) are a separate
+// slice and are not touched. Maps not listed below (Survival maps, ...)
+// still get the equal share, just with no wall-buys removed.
+//
+// Codenames (in-game name):
+//  AR  condor Peacekeeper Mk1, eagle MXR-17, falcon X9 Maverick,
+//      hawk M15 MOD 0, kite AK-27, vulture DS20 Mirage
+//  DMR kara M34 Novaline, oman Warden 308, scotia M8A1
+//  LMG hades MK.78, zeus XM325
+//  PI  atlas CODA 9, orion Velox 5.7, timir Jager 45
+//  SH  akita Akita, corso M10 Breacher, husky Echo 12
+//  SMG cobra MPC-25, komodo Razor 9mm, orca Ryden 45K, otter RK-9,
+//      puma Carbon 57, zebra Dravec 45
+//  SN  baltic XR-3 Ion, caspian Shadow SK, drake VS Recon
+function private box_wall_list()
+{
+    switch ( level.mapname )
+    {
+        case "zm_sat_firefly":   // Ashes of the Damned (19)
+            return [ "pi_atlas", "dm_oman", "sh_husky", "sm_orca", "ar_condor", "lm_hades", "sh_corso", "sm_zebra", "dm_scotia", "sh_akita", "dm_kara", "ar_falcon", "sn_drake", "ar_kite", "sn_caspian", "lm_zeus", "ar_hawk", "ar_vulture", "sn_baltic" ];
+        case "zm_sat_ruby":      // Astra Malorum (7)
+            return [ "pi_timir", "dm_kara", "sn_caspian", "sm_puma", "sh_akita", "ar_falcon", "lm_zeus" ];
+        case "zm_sat_mantis":    // Paradox Junction (12: 6 past + 6 future)
+            return [ "pi_atlas", "sh_husky", "sm_zebra", "sm_puma", "sn_baltic", "lm_hades", "pi_orion", "sh_corso", "sm_komodo", "dm_scotia", "sn_drake", "ar_eagle" ];
+        case "zm_sat_locust":    // Totenreich (14 + 3 secret)
+            return [ "pi_atlas", "sh_husky", "sm_otter", "ar_falcon", "ar_eagle", "sn_drake", "ar_vulture", "dm_oman", "sm_cobra", "sh_corso", "ar_condor", "dm_scotia", "sn_caspian", "lm_zeus", "sm_zebra", "ar_kite", "dm_kara" ];
+        case "zm_sat_hornet":    // Kowakujo (12)
+            return [ "pi_timir", "sh_husky", "sm_cobra", "dm_oman", "sh_corso", "sm_orca", "dm_kara", "ar_condor", "ar_hawk", "lm_hades", "lm_zeus", "sn_baltic" ];
+        case "zm_sat_scarab":    // Rex Infernus (19)
+            return [ "dm_oman", "pi_atlas", "sm_orca", "lm_hades", "sh_husky", "ar_condor", "sn_drake", "sh_corso", "ar_falcon", "sm_zebra", "ar_kite", "dm_kara", "dm_scotia", "sh_akita", "sn_caspian", "ar_vulture", "ar_hawk", "lm_zeus", "sn_baltic" ];
+    }
+    return [];   // other maps: no wall-buys removed
+}
+
+// The box's normal weapon list: class weight + the class's weapons
+// (scriptbundle itemspawnlist zm_sat_items_magicbox_weapon_*_list; inside a
+// class every weapon has the same weight).
+function private box_pool_classes()
+{
+    return [
+        { #w:10, #names:[ "pi_atlas", "pi_orion", "pi_timir", "pi_alcor" ] },
+        { #w:10, #names:[ "sh_akita", "sh_corso", "sh_husky", "sh_shepherd" ] },
+        { #w:20, #names:[ "sm_cobra", "sm_komodo", "sm_orca", "sm_otter", "sm_puma", "sm_zebra", "sm_hyena", "sm_bengal", "sm_gecko", "sm_bear", "sm_marmot", "sm_serval" ] },
+        { #w:20, #names:[ "ar_condor", "ar_eagle", "ar_falcon", "ar_hawk", "ar_kite", "ar_vulture", "ar_macaw", "ar_egret", "ar_heron", "ar_finch", "ar_kiwi", "ar_albatross", "ar_wren" ] },
+        { #w:12, #names:[ "dm_kara", "dm_oman", "dm_scotia", "dm_solomon", "dm_samar" ] },
+        { #w:8, #names:[ "sn_baltic", "sn_caspian", "sn_drake", "sn_aden", "sn_coral" ] },
+        { #w:10, #names:[ "lm_hades", "lm_zeus", "lm_typhon", "lm_hildr" ] },
+        { #w:10, #names:[ "me_shockbaton", "me_knife", "la_polis", "la_fang", "sl_crossbow", "sl_nembus", "sl_sargas", "sl_atria" ] }
+    ];
+}
+
+function private box_no_wall_weapons()
+{
+    level endon( #"game_ended" );
+    if ( !supported_mode() || !istrue( level.cursed_box_no_wall_weapons ) )
+    {
+        return;
+    }
+    utility::flag_wait( "magicbox_ready" );
+    walls = box_wall_list();
+    level.cursed_box_wall_names = walls;
+    level.cursed_box_wall_saved = [];   // key -> stock limit (-1 = none)
+    level.cursed_box_accept = [];       // weapon -> chance it is kept on a roll
+    classes = box_pool_classes();
+
+    // Smallest per-weapon share among the weapons that stay in the box.
+    pmin = undefined;
+    foreach ( c in classes )
+    {
+        p = c.w * 1.0 / c.names.size;
+        foreach ( n in c.names )
+        {
+            if ( !arraycontains( walls, n ) && ( !isdefined( pmin ) || p < pmin ) )
+            {
+                pmin = p;
+            }
+        }
+    }
+    kept = 0;
+    foreach ( c in classes )
+    {
+        p = c.w * 1.0 / c.names.size;
+        foreach ( n in c.names )
+        {
+            a = 1.0;
+            if ( istrue( level.cursed_box_equal ) && isdefined( pmin ) )
+            {
+                a = pmin / p;
+            }
+            if ( arraycontains( walls, n ) )
+            {
+                a = a * level.cursed_box_wall_chance / 100.0;
+            }
+            else
+            {
+                kept++;
+            }
+            level.cursed_box_accept[ n ] = a;
+        }
+    }
+    level.cursed_box_n7 = kept;
+    level callback::add( "magicbox_used", &box_wall_roll );
+    level thread box_bo6_setup();
+
+    wait 5;   // let the readout show after the load messages
+    text = "Box (" + level.mapname + "): " + ( istrue( level.cursed_box_equal ) ? "equal share" : "stock share" ) + ", " + kept + " weapons, " + walls.size + " wall-buys at " + level.cursed_box_wall_chance + "%";
+    list = "";
+    foreach ( n in walls )
+    {
+        list += " " + n;
+    }
+    if ( istrue( level.cursed_firesale_debug ) )
+    {
+        firesale_debug( text );
+        firesale_debug( "Walls:" + list );
+    }
+}
+
+// Right before each box roll: each weapon is kept with its chance
+// (level.cursed_box_accept), otherwise blocked (limit 0) for this roll.
+// Kept weapons get their stock limit back.
+function private box_wall_roll( params )
+{
+    if ( !supported_mode() || !isdefined( level.cursed_box_accept ) || !isdefined( level.a_magicbox_item_limits ) )
+    {
+        return;
+    }
+    foreach ( n, a in level.cursed_box_accept )
+    {
+        box_limit_roll( hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n ), a );
+    }
+    if ( isdefined( level.cursed_box_accept6 ) )
+    {
+        foreach ( key, a in level.cursed_box_accept6 )
+        {
+            box_limit_roll( key, a );
+        }
+    }
+}
+
+// One box item for this roll: kept with chance a (stock limit back),
+// otherwise box limit 0 so the roll picks again.
+function private box_limit_roll( key, a )
+{
+    {
+        if ( !isdefined( level.cursed_box_wall_saved[ key ] ) )
+        {
+            if ( isdefined( level.a_magicbox_item_limits[ key ] ) )
+            {
+                level.cursed_box_wall_saved[ key ] = level.a_magicbox_item_limits[ key ].itemmax;
+            }
+            else
+            {
+                level.cursed_box_wall_saved[ key ] = -1;
+            }
+        }
+        saved = level.cursed_box_wall_saved[ key ];
+        if ( a < 1 && randomfloat( 1 ) >= a )
+        {
+            if ( !isdefined( level.a_magicbox_item_limits[ key ] ) )
+            {
+                level.a_magicbox_item_limits[ key ] = { #itemmax:0, #spawneditems:[] };
+            }
+            level.a_magicbox_item_limits[ key ].itemmax = 0;
+        }
+        else if ( saved < 0 )
+        {
+            level.a_magicbox_item_limits[ key ] = undefined;
+        }
+        else if ( isdefined( level.a_magicbox_item_limits[ key ] ) )
+        {
+            level.a_magicbox_item_limits[ key ].itemmax = saved;
+        }
+    }
+}
+
+// Kronos box option (custom_scripts/zm_bo6_box.gsc, dvar zm_box_weapons:
+// 0 = both, 1 = BO7 only, 2 = BO6 only). Kronos swaps the regular box list
+// (level.var_54989577c4e434aa) to the BO6 list (level.zm_bo6_box_bo6) for a
+// roll. Here:
+//  - the BO6 list gets the same equal share per weapon as the BO7 list
+//    (read from its scriptbundles: class weight x weapon weight);
+//  - in "both" mode the list is picked by weapon count (BO6 weapons vs BO7
+//    weapons left after wall-buys are removed) instead of Kronos's 50/50, so
+//    every weapon of both games has the same chance.
+// Without the Kronos box script nothing here runs.
+function private box_bo6_setup()
+{
+    level endon( #"game_ended" );
+    for ( i = 0; i < 40 && !isdefined( level.zm_bo6_box_bo6 ); i++ )
+    {
+        wait 0.5;
+    }
+    if ( !isdefined( level.zm_bo6_box_bo6 ) || !isdefined( level.zm_bo6_box_bo7 ) )
+    {
+        return;
+    }
+    top = getscriptbundle( level.zm_bo6_box_bo6 );
+    if ( !isdefined( top ) || !isdefined( top.itemlistentries ) )
+    {
+        return;
+    }
+    share = [];   // item key -> chance of that item on a stock roll
+    foreach ( c in top.itemlistentries )
+    {
+        if ( !isdefined( c.itemspawnlist ) || !isdefined( c.weight ) || c.weight <= 0 )
+        {
+            continue;
+        }
+        sub = getscriptbundle( hashcat( %"itemspawnlist:", c.itemspawnlist ) );
+        if ( !isdefined( sub ) || !isdefined( sub.itementries ) )
+        {
+            continue;
+        }
+        total = 0;
+        foreach ( e in sub.itementries )
+        {
+            if ( isdefined( e.itemspawnentry ) && isdefined( e.weight ) && e.weight > 0 )
+            {
+                total += e.weight;
+            }
+        }
+        if ( total <= 0 )
+        {
+            continue;
+        }
+        foreach ( e in sub.itementries )
+        {
+            if ( isdefined( e.itemspawnentry ) && isdefined( e.weight ) && e.weight > 0 )
+            {
+                p = c.weight * e.weight * 1.0 / total;
+                share[ e.itemspawnentry ] = ( isdefined( share[ e.itemspawnentry ] ) ? share[ e.itemspawnentry ] : 0 ) + p;
+            }
+        }
+    }
+    if ( !share.size )
+    {
+        return;
+    }
+    pmin = undefined;
+    foreach ( p in share )
+    {
+        if ( !isdefined( pmin ) || p < pmin )
+        {
+            pmin = p;
+        }
+    }
+    accept = [];
+    foreach ( key, p in share )
+    {
+        accept[ key ] = istrue( level.cursed_box_equal ) ? pmin / p : 1.0;
+    }
+    level.cursed_box_n6 = share.size;
+    level.cursed_box_accept6 = accept;
+
+    // Kronos adds its list hook in the same frame it sets zm_bo6_box_bo6, so
+    // this one runs after it and has the last word on the list.
+    if ( !isdefined( level.var_cb8cece2b97f9dc ) )
+    {
+        level.var_cb8cece2b97f9dc = [];
+    }
+    level.var_cb8cece2b97f9dc[ level.var_cb8cece2b97f9dc.size ] = &box_both_pick;
+}
+
+// Box list hook (magicbox get_override_itemspawnlist), after Kronos's: in
+// "both" mode, BO6 list with chance BO6 weapons / all weapons. Kronos puts
+// the BO7 list back the next frame. Returns undefined, so the box still picks
+// its slice (regular / wonder / misc ...) as stock.
+function private box_both_pick( player, str_override_rarity, respin )
+{
+    if ( !supported_mode() || !( level.zm_bo6_box_mode === 0 ) )
+    {
+        return undefined;
+    }
+    n6 = level.cursed_box_n6 ?? 0;
+    n7 = level.cursed_box_n7 ?? 0;
+    if ( n6 <= 0 || n7 <= 0 )
+    {
+        return undefined;
+    }
+    if ( randomfloat( n6 + n7 ) < n6 )
+    {
+        level.var_54989577c4e434aa = level.zm_bo6_box_bo6;
+    }
+    else
+    {
+        level.var_54989577c4e434aa = level.zm_bo6_box_bo7;
+    }
+    return undefined;
+}
+
+
+// =====================================================================
+// v10.0 ROUND TRANSITION SYNC (level.cursed_round_sync)
+// =====================================================================
+// Verified in mp/zm/systems/zm_round_logic.gsc (zm_round_loop, state 2):
+// when the last zombie dies the round logic runs level.round_wait_func
+// (stock round_wait_func = wait 3) BEFORE "on_round_end", where zm_music
+// plays the round-end music and the round-end effects start. Then it waits
+// the delay between rounds (delaybetweenrounds, override_zombie_round_delay,
+// bgb_override_zombie_round_delay) before the next round.
+// Here the 3 s wait is skipped, so the music and effects start on the last
+// kill, and the same 3 s is added to the delay between rounds through
+// bgb_override_zombie_round_delay (not used anywhere in the dump), which
+// works out the stock delay first. The total transition length is the same.
+function private round_sync_install()
+{
+    level endon( #"game_ended" );
+    for ( i = 0; i < 1200 && ( !isdefined( level.var_6781718da4f78d1c ) || !isdefined( level.round_wait_func ) ); i++ )
+    {
+        waitframe();
+    }
+    if ( !isdefined( level.var_6781718da4f78d1c ) || !isdefined( level.round_wait_func ) || istrue( level.cursed_round_sync_hooked ) )
+    {
+        return;
+    }
+    level.cursed_round_sync_hooked = 1;
+    level.cursed_orig_round_wait = level.round_wait_func;
+    level.round_wait_func = &round_sync_wait;
+    level.cursed_orig_bgb_round_delay = level.bgb_override_zombie_round_delay;
+    level.bgb_override_zombie_round_delay = &round_sync_delay;
+}
+
+function private round_sync_wait( params )
+{
+    if ( !istrue( level.cursed_round_sync ) )
+    {
+        [[ level.cursed_orig_round_wait ]]( params );
+        return;
+    }
+    level.cursed_round_sync_owed = 1;
+}
+
+function private round_sync_delay()
+{
+    n_delay = 6;
+    if ( isdefined( level.var_6781718da4f78d1c.delaybetweenrounds ) )
+    {
+        n_delay = [[ level.var_6781718da4f78d1c.delaybetweenrounds ]]();
+    }
+    if ( isdefined( level.override_zombie_round_delay ) )
+    {
+        n_delay = [[ level.override_zombie_round_delay ]]();
+    }
+    if ( isdefined( level.cursed_orig_bgb_round_delay ) )
+    {
+        n_bgb = [[ level.cursed_orig_bgb_round_delay ]]();
+        if ( isdefined( n_bgb ) )
+        {
+            n_delay = n_bgb;
+        }
+    }
+    if ( istrue( level.cursed_round_sync_owed ) )
+    {
+        level.cursed_round_sync_owed = 0;
+        n_delay += level.cursed_round_sync_time;
+    }
+    return n_delay;
+}
+
+// =====================================================================
+// v10.0 MISTER PEEKS HEADPHONES CAN BE USED AGAIN (level.cursed_headphones_rounds)
+// =====================================================================
+// Verified in mp/zm/systems/zm_ee_headphones.gsc: three scriptables
+// (targetname "ee_headphones", type "zm_t10_ee_headphones"). The stock
+// used-callback sets scriptable.b_used = 1 and notifies "headphones_used";
+// the quest sets part "body" to "activated_<n>" after each one and, after
+// the third, plays musicbank event "headphone_song" 2 s later. It never
+// resets. Here, once all three are used, they are reset to "useable"
+// level.cursed_headphones_rounds rounds later; using all three again plays
+// the song again (and so on, every time).
+function private headphones_retoggle()
+{
+    level endon( #"game_ended" );
+    if ( !isdefined( level.cursed_headphones_rounds ) || level.cursed_headphones_rounds < 1 )
+    {
+        return;
+    }
+    utility::flag_wait( "scriptables_ready" );
+    // The headphones are not always there at "scriptables_ready" (Scarab
+    // returned none): keep looking. The stock quest's own references
+    // (level.ee_headphones_quest.headphone_1/2/3) are used first.
+    a_headphones = undefined;
+    tries = 0;
+    while ( !isdefined( a_headphones ) )
+    {
+        a_headphones = headphones_find();
+        if ( !isdefined( a_headphones ) )
+        {
+            tries++;
+            if ( tries == 1 || tries % 30 == 0 )
+            {
+                hp_debug( "headphones not found yet (try " + tries + "), quest " + isdefined( level.ee_headphones_quest ) + ", map " + level.mapname );
+            }
+            wait 2;
+        }
+    }
+    hp_debug( "headphones found: " + a_headphones.size + " (after " + tries + " retries), map " + level.mapname );
+    last_state = "";
+    while ( true )
+    {
+        // Wait until all three were used (stock quest or the last reset).
+        while ( !headphones_all_used( a_headphones ) )
+        {
+            st = headphones_state( a_headphones );
+            if ( st != last_state )
+            {
+                last_state = st;
+                hp_debug( "round " + ( level.round_number ?? 0 ) + " " + st );
+            }
+            wait 1;
+        }
+        used_round = level.round_number ?? 0;
+        hp_debug( "all three used in round " + used_round + ", usable again in round " + ( used_round + level.cursed_headphones_rounds ) );
+        while ( ( level.round_number ?? 0 ) < used_round + level.cursed_headphones_rounds )
+        {
+            wait 1;
+        }
+        foreach ( hp in a_headphones )
+        {
+            hp.b_used = 0;
+            hp setscriptablepartstate( "body", "useable" );
+        }
+        hp_debug( "round " + ( level.round_number ?? 0 ) + ": reset to useable, now " + headphones_state( a_headphones ) );
+        // Same as the stock quest: each use lights up the next number, the
+        // third plays the song.
+        count = 0;
+        while ( count < 3 )
+        {
+            wait 0.1;
+            foreach ( hp in a_headphones )
+            {
+                if ( istrue( hp.b_used ) && !istrue( hp.cursed_hp_lit ) )
+                {
+                    hp.cursed_hp_lit = 1;
+                    count++;
+                    hp setscriptablepartstate( "body", "activated_" + count );
+                    hp_debug( "headphones used again (" + count + "/3)" );
+                }
+            }
+        }
+        foreach ( hp in a_headphones )
+        {
+            hp.cursed_hp_lit = 0;
+        }
+        wait 2;
+        level musicbank_utility::setmusicbankevent( level.players, #"headphone_song" );
+        hp_debug( "song played again" );
+        last_state = "";
+    }
+}
+
+function private headphones_state( a_headphones )
+{
+    st = "";
+    foreach ( hp in a_headphones )
+    {
+        st += "[" + ( hp.script_noteworthy ?? "?" ) + " used " + istrue( hp.b_used ) + " useable " + istrue( hp utility::scriptable_getpartstate( "body", "useable" ) ) + "] ";
+    }
+    return st;
+}
+
+function private hp_debug( text )
+{
+    if ( !istrue( level.cursed_hp_debug ) )
+    {
+        return;
+    }
+    level.cursed_hp_log_n = ( level.cursed_hp_log_n ?? 0 ) + 1;
+    n = level.cursed_hp_log_n;
+    nengine_store_set( "cursedlog", ( n < 10 ? "00" : ( n < 100 ? "0" : "" ) ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "headphones" );
+}
+
+function private headphones_find()
+{
+    q = level.ee_headphones_quest;
+    if ( isdefined( q ) && isdefined( q.headphone_1 ) && isdefined( q.headphone_2 ) && isdefined( q.headphone_3 ) )
+    {
+        return [ q.headphone_1, q.headphone_2, q.headphone_3 ];
+    }
+    a = getentitylessscriptablearray( "ee_headphones", #targetname );
+    if ( isdefined( a ) && a.size >= 3 )
+    {
+        return a;
+    }
+    return undefined;
+}
+
+function private headphones_all_used( a_headphones )
+{
+    foreach ( hp in a_headphones )
+    {
+        if ( !istrue( hp.b_used ) )
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+// =====================================================================
+// v10.0 GOBBLEGUM MACHINE - BO3 PRICES (level.cursed_bgb_prices)
+// =====================================================================
+// Verified in the BO7 dump:
+//  - script_4478f81b31480314 (bgb_machine): on_use_bgb_machine() refuses
+//    when player.var_71280c614e54bce2 (uses) >= level.var_acc09d0960bca0cc
+//    (max uses, from the mode's GobbleGum bundle), then calls shared func
+//    bgb_machine / hash_aafc637a8f249873 (self = the machine's interact).
+//  - script_3fd1ccf8cac96cfa (bgb_machine_zm) registers that function: it
+//    charges the price (1st free, then a bundle cost that grows every 10
+//    rounds, x a multiplier for the 3rd), starts bgb_machine::cooldown_timer()
+//    (which sets the uses back to 0 after 10 s) and counts the use.
+//  - script_aa3bac81ad4fc8e (bgb) bgb_player_monitor() sets the uses back to
+//    0 at every round end.
+// Here the same function is replaced by a copy that charges
+// level.cursed_bgb_prices[ uses ] (0 / 1500 / 4500) and does not start the
+// 10 s cooldown, so after the 3rd gum the machine waits for the next round
+// (round-end reset above). Max uses = the number of prices.
+function private bgb_bo3_install()
+{
+    level endon( #"game_ended" );
+    for ( i = 0; i < 600; i++ )
+    {
+        if ( utility::issharedfuncdefined( #"bgb_machine", #"hash_aafc637a8f249873" ) && isdefined( level.var_acc09d0960bca0cc ) )
+        {
+            break;
+        }
+        wait 0.5;
+    }
+    if ( !utility::issharedfuncdefined( #"bgb_machine", #"hash_aafc637a8f249873" ) || !isdefined( level.var_acc09d0960bca0cc ) )
+    {
+        return; // GobbleGums off in this match
+    }
+    level.var_acc09d0960bca0cc = level.cursed_bgb_prices.size;
+    utility::registersharedfunc( #"bgb_machine", #"hash_aafc637a8f249873", &bgb_bo3_use );
+    utility::registersharedfunc( #"bgb_machine", #"hash_de9e76cf8acd3fb6", &bgb_bo3_cost );
+    level thread bgb_bo3_hint_watch();
+}
+
+// The stock prompt shows no price. Every machine's interact hint callback
+// (interaction::set_interact_hint_callback -> interact.interact_hint_callback,
+// stock bgb_machine function_9c5101ff52fa4cef) is wrapped: when the stock
+// prompt is the "use" one (not the gum-take, full, in use or cooldown ones),
+// the price is added like other buy prompts, and it is greyed out without
+// enough Essence. Checked every second (machines can spawn later).
+function private bgb_bo3_hint_watch()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        if ( isdefined( level.a_s_bgb_locations ) )
+        {
+            foreach ( s_machine in level.a_s_bgb_locations )
+            {
+                if ( !isdefined( s_machine ) || !isdefined( s_machine.mdl_bgb_machine ) || !isdefined( s_machine.mdl_bgb_machine.interact ) )
+                {
+                    continue;
+                }
+                interact = s_machine.mdl_bgb_machine.interact;
+                if ( !isdefined( interact.interact_hint_callback ) || interact.interact_hint_callback === &bgb_bo3_hint )
+                {
+                    continue;
+                }
+                interact.cursed_orig_hint = interact.interact_hint_callback;
+                interact.interact_hint_callback = &bgb_bo3_hint;
+            }
+        }
+        wait 1;
+    }
+}
+
+function private bgb_bo3_hint( usable, player )
+{
+    if ( !isdefined( usable ) || !isdefined( usable.cursed_orig_hint ) )
+    {
+        return undefined;
+    }
+    obj = usable [[ usable.cursed_orig_hint ]]( usable, player );
+    if ( !isdefined( obj ) || !isdefined( player ) || !isdefined( obj.buttoncallout ) || isdefined( obj.item_amount ) || isdefined( obj.interactable ) )
+    {
+        return obj;
+    }
+    cost = bgb_bo3_cost( player );
+    obj.icon_text_value = cost;
+    obj.icon_text = &"shared_hintstrings/cost_essence";
+    obj.params = [ cost, &"" ];
+    if ( player currency::get_currency_amount( #"essence" ) < cost )
+    {
+        obj.aux_text = &"shared_hintstrings/not_enough_essence";
+        obj.interactable = 0;
+    }
+    return obj;
+}
+
+function private bgb_bo3_cost( player, base_cost )
+{
+    uses = player.var_71280c614e54bce2 ?? 0;
+    if ( uses < 0 )
+    {
+        uses = 0;
+    }
+    if ( uses >= level.cursed_bgb_prices.size )
+    {
+        uses = level.cursed_bgb_prices.size - 1;
+    }
+    return level.cursed_bgb_prices[ uses ];
+}
+
+// Same as stock bgb_machine_zm function_714b45076a2319e, without the
+// 10 s cooldown and with the BO3 price.
+function private bgb_bo3_use( player )
+{
+    if ( istrue( self.disabled ) )
+    {
+        wait 0.1;
+        return;
+    }
+    cost = bgb_bo3_cost( player );
+    if ( zm_player::is_player_valid( player ) && player currency::attempt_purchase( #"essence", cost ) )
+    {
+        self.bgb_machine_user = player;
+        self.current_cost = cost;
+    }
+    else
+    {
+        return;
+    }
+    if ( isdefined( level.bgb_machine_used_vo ) )
+    {
+        player thread [[ level.bgb_machine_used_vo ]]();
+    }
+    player.var_71280c614e54bce2 = ( player.var_71280c614e54bce2 ?? 0 ) + 1;
+    self.bgb_machine_user = player;
+    self.bgb_machine_open = 1;
+    self.b_bgb_is_available = bgb_machine::bgb_machine_select_bgb( player );
+    thread bgb_machine::set_bgb_machine_state( "open" );
+    if ( self.b_bgb_is_available && isdefined( self.selected_bgb ) )
+    {
+        player callback::callback( "on_gobblegum_purchased", { #cost:cost, #name:self.selected_bgb } );
+    }
+    self waittill( #"gumball_available" );
+    self.grab_bgb_hint = 1;
+}
+
+// =====================================================================
+// v10.0 NO ROUND TIMEOUT (level.cursed_no_round_timeout)
+// =====================================================================
+// Verified in the BO7 dump (mp/zm/systems/zm_round_logic.gsc): at each round
+// start the round logic runs watch_round_timeout() unless
+// level.var_6781718da4f78d1c.disableroundtimeout is set. That timer waits
+// until the round has spawned all its zombies, counts down
+// level.n_round_timeout_override (600 s by default) and then kills every
+// zombie left (zm_cleanup_manager function_ff2f735d3abb2ce0( 1 )), which
+// ends the round. Here disableroundtimeout is kept on, so the timer never
+// starts and the last zombies stay alive until you kill them. Normal
+// cleanup (far-away zombies respawning closer) is a different system and is
+// not changed.
+function private no_round_timeout()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        if ( supported_mode() && istrue( level.cursed_no_round_timeout ) && isdefined( level.var_6781718da4f78d1c ) && !istrue( level.var_6781718da4f78d1c.disableroundtimeout ) )
+        {
+            level.var_6781718da4f78d1c.disableroundtimeout = 1;
+        }
+        wait 0.5;
     }
 }
