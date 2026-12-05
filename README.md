@@ -520,7 +520,7 @@ Getting the map's Wonder Weapon from the Mystery Box completes its build quest f
 - Killing Oscar yourself drops a **Random Perk** power-up.
 - Oscar comes back every round after he dies until the Wonder Weapon is built, then uses the stock respawn timing.
 
-**No More Peeks** *(off by default)*
+**No More Peeks** 
 
 Stops the Mister Peeks relic event: no per-round Peeks spawns and no egg rewards.
 
