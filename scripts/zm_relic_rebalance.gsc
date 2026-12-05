@@ -1,5 +1,5 @@
 // =====================================================================
-// zm_relic_rebalance.gsc  v8.3  -  BO7 Zombies (Kronos)
+// zm_relic_rebalance.gsc  v10.0  -  BO7 Zombies (Kronos)
 // (formerly zm_golden_spork_rework.gsc - delete the old file)
 // =====================================================================
 //
@@ -21,7 +21,7 @@
 //     (stock values: the game sets those from the match base, not from
 //     your current health, so the 100 does not lower them).
 //
-//  3. ARMORED ZOMBIES (v2.5): they spawn as normal again and hit your
+//  3. ARMORED ZOMBIES (v10.0): they spawn as normal again and hit your
 //     health exactly as hard as a normal zombie (50 -> 75 with the relic for
 //     both). Stock armored zombies hit harder than normal ones (base melee
 //     35 vs 30, steeper round tables), so their health damage is brought
@@ -29,7 +29,7 @@
 //     your ARMOR stays stock armored (harder than normal zombies) and is
 //     +50% on top (level.gsr_armored_armor_wear_mult).
 //     Covers light, heavy and agni armored zombies, Nyxara's included.
-//     (The v2.0 spawn block is still in the file, switched off:
+//     (The v10.0 spawn block is still in the file, switched off:
 //     level.gsr_block_armored_spawns = 1 turns it back on.)
 //
 //  4. ARMOR:
@@ -51,7 +51,7 @@
 //     everything EXCEPT bosses: bosses always get this mod's scaling
 //     (level.rr_scaling_cr_priority).
 //
-// LAWYER'S PEN (v2.7, level.rr_lawyers_pen):
+// LAWYER'S PEN (v10.0, level.rr_lawyers_pen):
 //  - Killed zombies only leave Mimic props behind every other round (odd
 //    rounds by default: 1, 3, 5...). On the other rounds none drop.
 //  - When a round ends, every Mimic prop the relic left on the map
@@ -63,7 +63,7 @@
 //  level.mimic_trap_props / level.spawned_mimic_props
 //  (zombie_mimic_prop_spawn.gsc), and removed with its clean_up_prop.
 //
-// DRAGON WINGS (v2.8, level.rr_dragon_wings):
+// DRAGON WINGS (v10.0, level.rr_dragon_wings):
 //  Stock Dragon Wings turns power-ups off. Reworked:
 //  - Exactly 1 power-up per round. It can drop from a kill as usual; if
 //    none has dropped by the time the round's last zombie dies, it drops
@@ -82,7 +82,7 @@
 //  first if set. Rounds with a round-end power-up reward turn kill drops off
 //  until that reward drops.
 //
-// ROCKET (v2.9, level.rr_rocket) - the "no scorestreaks" relic:
+// ROCKET (v10.0, level.rr_rocket) - the "no scorestreaks" relic:
 //  - Scorestreaks are back in the loot pool: zombie drops, T.E.D.D. task
 //    reward chests, O.S.C.A.R.'s Golden Death Machine on Astra Malorum, any
 //    other drop list. The scorestreak HUD is shown again.
@@ -101,7 +101,7 @@
 //    and an item-spawned callback deletes any scorestreak that appears in the
 //    world unless it is a quest item or a player dropped it.
 //
-// POWER SWITCH (v3.0, level.rr_power_switch):
+// POWER SWITCH (v10.0, level.rr_power_switch):
 //  At the end of every round your lethal and tactical still switch, but only
 //  to a DIFFERENT item of the SAME rarity:
 //    Tactical rarity 3: Kazimir <-> Monkey Bomb <-> Psych (gas) Grenade
@@ -116,7 +116,7 @@
 //  from a lethal list and a tactical list (any rarity). Rarities from the
 //  item spawn entries (itemspawnentry #rarity).
 //
-// GRAMOPHONE (v3.1, level.rr_gramophone) - the "extra bullet cost" relic:
+// GRAMOPHONE (v10.0, level.rr_gramophone) - the "extra bullet cost" relic:
 //  - Every weapon you fire costs the extra ammo, not just bullet guns:
 //    launchers, projectile guns, wonder weapons (the Astra Malorum wonder
 //    weapon included, which stock skipped), scorestreak guns.
@@ -127,7 +127,7 @@
 //  skipping sat_ww_ruby_zm. This mod charges on "weapon_fired" instead
 //  (every weapon) and replaces the damage modifier with x2.
 //
-// VRILL SPHERE (v3.2, level.rr_vrill_sphere) - the "4 Perk-a-Colas" relic:
+// VRILL SPHERE (v10.0, level.rr_vrill_sphere) - the "4 Perk-a-Colas" relic:
 //  - Only perks BOUGHT at a perk machine count toward the 4-perk limit.
 //  - Perk cans (loot item perks) and the Free Perk power-up (and any other
 //    perk you get without buying it) never count: they stack on top, so
@@ -139,7 +139,7 @@
 //  oldest one in that list is taken. Perk cans counted; free perks only
 //  skipped the list once you were already at 4.
 //
-// STUFFED ELEPHANT (v3.3, level.rr_stuffed_elephant) - longer regen delay:
+// STUFFED ELEPHANT (v10.0, level.rr_stuffed_elephant) - longer regen delay:
 //  - Health regen now starts 3 seconds after damage instead of ~6.
 //  How the game does it (zombie_mode_modifiers.gsc set_delay_health_regen,
 //  playerhealth.gsc): the relic adds a regen-delay modifier of -3.333
@@ -148,9 +148,9 @@
 //  gives level.rr_elephant_delay_seconds total, worked out from the match's
 //  own base delay. Other regen buffs / debuffs still stack on top as usual.
 //
-// VALKYRIE HELMET (v3.4, level.rr_valkyrie_helmet) - electric fields:
-//  - At most 2 electric fields spawn per round (all players together).
-//    Once a round's 2 have spawned, staying still is safe until the next
+// VALKYRIE HELMET (v10.0, level.rr_valkyrie_helmet) - electric fields:
+//  - At most 1 electric field spawns per round (all players together;
+//    level.rr_valk_max_per_round). Once a round's field has spawned, staying still is safe until the next
 //    round. Fields already on the ground keep working as normal.
 //  How the game does it (zombie_mode_modifiers.gsc thread_electric_fields):
 //  every 20 s, each player still within 300 units of where they were 20 s
@@ -159,7 +159,7 @@
 //  This mod lets only as many players qualify as there are slots left
 //  this round; the others count as having moved (no field, no warning fx).
 //
-// FILM REEL (v3.5, level.rr_film_reel) - "only one Pack-a-Punch weapon":
+// FILM REEL (v10.0, level.rr_film_reel) - "only one Pack-a-Punch weapon":
 //  - You can Pack-a-Punch every weapon again, but only ONE can be at the
 //    max PaP level; every other weapon tops out one level below.
 //      PaP 4 unlocked (Mr. Peeks mayhem or relic Tier 3): one weapon PaP 4,
@@ -175,7 +175,7 @@
 //  re-packs the extra max weapon one level lower with pack_a_punch's
 //  pap_weapon (target level override).
 //
-// BLOOD VIALS (v3.6, level.rr_blood_vials) - stock: "All Augments off":
+// BLOOD VIALS (v10.0, level.rr_blood_vials) - stock: "All Augments off":
 //  - Instead of turning augments off, each player's augments are shuffled
 //    once when they load into the match: every perk / ammo mod / field
 //    upgrade gets a random major and a random minor augment (a different
@@ -190,7 +190,7 @@
 //  (majorname / minorname), filled from the loadout on connect; augments
 //  are given with give_player_augment.
 //
-// CIVIL PROTECTOR HEAD (v3.7, level.rr_civil_protector) - perk decay:
+// CIVIL PROTECTOR HEAD (v10.0, level.rr_civil_protector) - perk decay:
 //  - You lose a perk every 350 kills instead of every 100 (still your
 //    oldest perk, Quick Revive skipped when it is first, like stock).
 //  How the game does it (zombie_mode_modifiers.gsc): each kill adds 1 to a
@@ -198,7 +198,7 @@
 //  level.zm_relic_modifiers[ hash_3385fa4802fa103e ].var_c7936ba2a928b771
 //  (bundle value 100), read fresh on every kill. This mod sets it to 350.
 //
-// MANGLER HELMET (v3.8, level.rr_mangler_helmet) - "No Arsenal":
+// MANGLER HELMET (v10.0, level.rr_mangler_helmet) - "No Arsenal":
 //  - The Arsenal stays off (stock). Added to the loot pool:
 //      Ultra aether tool  (sat_aethertool5,    zmloot_aether_tool_5)
 //      PaP 4 aether crystal (sat_aethercrystal4, zmloot_aether_crystal_4)
@@ -207,18 +207,20 @@
 //    every PaP 3 crystal the same chance to be the PaP 4 one.
 //  - From round 40 they fully replace them: no more Legendary tools or
 //    PaP 3 crystals, always Ultra tools / PaP 4 crystals.
-//  - Cursed Reimagined: if its "no Aether Tools" rule is running, this mod
-//    never creates an aether tool (and CR blocks every tool tier anyway,
+//  - Cursed Reimagined: while it runs, this mod never creates an aether
+//    tool, so only the PaP 4 crystal part applies (menu text says so) (and CR blocks every tool tier anyway,
 //    the Ultra one included). Crystals still get the PaP 4 upgrade.
 //  Notes from the dump (common_item_upgrade.gsc): the Ultra tool works on
 //  any weapon below Ultra. The PaP 4 crystal works on any weapon below
 //  PaP 3 (it jumps it straight to PaP 4); a PaP 3 weapon can only take it
 //  once PaP 4 is unlocked (can_pap checks the max PaP level).
 //
-// AGARTHAN DEVICE (v3.9, level.rr_agarthan) - elemental zombie rounds:
+// AGARTHAN DEVICE (v10.0, level.rr_agarthan) - elemental zombie rounds:
 //  - Odd rounds (1, 3, 5...) have normal zombies. Even rounds (2, 4, 6...)
-//    swap the normal zombies for one random elemental type (Luna or Toxic;
-//    the armored Agni type is left out, see below).
+//    can swap the normal zombies for one random elemental type (Luna or
+//    Toxic; the armored Agni type is left out, see below). It uses the type
+//    the stock relic rolled that round, or one it rolled before; if neither
+//    exists yet (early game), that even round stays normal.
 //  - Those elemental zombies never super sprint: when the round would make
 //    them super sprint they sprint instead (they can still walk / run /
 //    sprint as the round decides).
@@ -231,7 +233,7 @@
 //  is a priority list per zombie (zombie_utils function_a8ce00e0448cb6f0);
 //  the highest priority request wins.
 //
-// MUSIC BOX (v4.0, level.rr_music_box) - "Enemies only take critical damage":
+// MUSIC BOX (v10.0, level.rr_music_box) - "Enemies only take critical damage":
 //  - Every wonder weapon ignores the relic (full damage, any hit). Stock only
 //    let map wonder weapons and two named ones through.
 //  - Critical kills give double points (100 -> 200; the Double Points
@@ -261,62 +263,62 @@
 //  - zm_round_spawning.gsc: aitypeoverridemap swaps a spawn-list subclass
 //    for another one in normal rounds.
 //
-// v1.1: Veytharion lasers / missiles verified.
-// v1.2: Nyxara verified (fan fire, tornado, projectile; her beam was never
+// v10.0: Veytharion lasers / missiles verified.
+// v10.0: Nyxara verified (fan fire, tornado, projectile; her beam was never
 //       doubled because the game credits it to the player).
-// v2.0: x1.5, 100 health without Jug, no armored zombies outside boss
+// v10.0: x1.5, 100 health without Jug, no armored zombies outside boss
 //       fights, armor wear as without the relic, armor mitigation nerf.
-// v2.1: renamed to Relic Rebalance; round damage scaling slowed after 51;
+// v10.0: renamed to Relic Rebalance; round damage scaling slowed after 51;
 //       relic menu description (Lua add-on).
-// v2.2: scaling hook installs once (no loop with Cursed Reimagined's own
+// v10.0: scaling hook installs once (no loop with Cursed Reimagined's own
 //       wrapper of the same function); skipped when CR is running.
-// v2.3: bosses get this mod's round scaling even with CR running.
-// v2.4: armored zombies spawn again; no health bonus, +50% armor wear.
-// v2.5: armored zombies get the +50% like normal zombies and their health
+// v10.0: bosses get this mod's round scaling even with CR running.
+// v10.0: armored zombies spawn again; no health bonus, +50% armor wear.
+// v10.0: armored zombies get the +50% like normal zombies and their health
 //       damage matches a normal zombie's; armor damage stays higher.
-// v5.0: Crash diagnostics: every part counts its runs; summary in dvar
+// v10.0: Crash diagnostics: every part counts its runs; summary in dvar
 //       rr_diag each second (shown by the Lua file in a match).
-// v4.9: On/off switches for the Golden Spork rework and the round damage
+// v10.0: On/off switches for the Golden Spork rework and the round damage
 //       scaling change (crash hunt).
-// v4.8: Compile fix: removed the hash-named engine call added in v4.7;
+// v10.0: Compile fix: removed the hash-named engine call added in v10.0;
 //       Agarthan uses the type the stock relic picked each round.
-// v4.7: Agarthan Device: elemental types taken from the relic's own list for
+// v10.0: Agarthan Device: elemental types taken from the relic's own list for
 //       the map (no hard-coded types).
-// v4.6: Dragon Wings: max ammo rounds drop nothing from kills (only the
+// v10.0: Dragon Wings: max ammo rounds drop nothing from kills (only the
 //       round's max ammo), bonus drops respect the 1-per-round cap, drops
 //       from other things don't change the cycle order, final encounters
 //       (a boss alive) drop power-ups like normal. Power Switch: new item's
 //       count capped by its real max. Mr Peeks test now off by default.
-// v4.5: Music Box: critical-kill bonus paid through the game's own kill
+// v10.0: Music Box: critical-kill bonus paid through the game's own kill
 //       points function (shows a +100 popup, Double Points applies).
-// v4.4: Rocket: scorestreaks hidden in the crafting table again (the HUD
+// v10.0: Rocket: scorestreaks hidden in the crafting table again (the HUD
 //       switch also controls that list; it's now off near crafting tables).
-// v4.3: Music Box: critical-kill bonus now given on the zombie's death
+// v10.0: Music Box: critical-kill bonus now given on the zombie's death
 //       (the old points hook was never called for kills).
-// v4.2: Load fix: replaced the !== operator, which this game's compiler
+// v10.0: Load fix: replaced the !== operator, which this game's compiler
 //       likely rejects (it would make the whole file get skipped).
-// v4.1: Menu text fix (Lua now hooks the text elements themselves) and a
+// v10.0: Menu text fix (Lua now hooks the text elements themselves) and a
 //       pause-menu list of the reworked relics that are active (dvar
 //       rr_relics). TEST setting: Mr Peeks spawns every round.
-// v4.0: Music Box: all wonder weapons ignore it, critical kills x2 points.
-// v3.9: Agarthan Device: elemental zombies every other round, no super
+// v10.0: Music Box: all wonder weapons ignore it, critical kills x2 points.
+// v10.0: Agarthan Device: elemental zombies every other round, no super
 //       sprint for them, no armored zombies on those rounds.
-// v3.8: Mangler Helmet: Ultra tools / PaP 4 crystals in the loot pool,
+// v10.0: Mangler Helmet: Ultra tools / PaP 4 crystals in the loot pool,
 //       replacing Legendary tools / PaP 3 crystals from round 40.
-// v3.7: Civil Protector Head: lose a perk every 350 kills (stock 100).
-// v3.6: Blood Vials: augments shuffled once in-match instead of removed.
-// v3.5: Film Reel: one max-PaP weapon, the rest one level below.
-// v3.4: Valkyrie Helmet: max electric fields per round (v6.1: 1).
-// v3.3: Stuffed Elephant: regen delay 3 s instead of ~6.
-// v3.2: Vrill Sphere: perk cans and Free Perks stack past the 4 limit.
-// v3.1: Gramophone: extra ammo cost on every weapon, double damage.
-// v3.0: Power Switch: equipment only switches within its own rarity.
-// v2.9: Rocket: scorestreaks back in the loot pool, crafting only for
+// v10.0: Civil Protector Head: lose a perk every 350 kills (stock 100).
+// v10.0: Blood Vials: augments shuffled once in-match instead of removed.
+// v10.0: Film Reel: one max-PaP weapon, the rest one level below.
+// v10.0: Valkyrie Helmet: max electric fields per round (v10.0: 1).
+// v10.0: Stuffed Elephant: regen delay 3 s instead of ~6.
+// v10.0: Vrill Sphere: perk cans and Free Perks stack past the 4 limit.
+// v10.0: Gramophone: extra ammo cost on every weapon, double damage.
+// v10.0: Power Switch: equipment only switches within its own rarity.
+// v10.0: Rocket: scorestreaks back in the loot pool, crafting only for
 //       Totenreich's Glocke / Wunderbarrage, Rhino HUD back.
-// v2.8: Dragon Wings: 1 power-up per round, max ammo rounds only give the
+// v10.0: Dragon Wings: 1 power-up per round, max ammo rounds only give the
 //       end max ammo, every power-up once before any repeats.
-// v2.7: Lawyer's Pen: Mimic props every other round, cleared at round end.
-// v2.6: 100 max health without Jug fixed (no longer needs the max health to
+// v10.0: Lawyer's Pen: Mimic props every other round, cleared at round end.
+// v10.0: 100 max health without Jug fixed (no longer needs the max health to
 //       equal the match-rules value); health debug line.
 //  - damage_scaling_round.gsc: shared func zombie/hash_e27e55920dabe660
 //    sets each zombie's melee/ranged/leap/armor damage multipliers from
@@ -341,6 +343,10 @@
 #using scripts\common\weapon;
 #using scripts\mp\zm\points;
 #using scripts\mp\zm\systems\zombie_mode_modifiers;
+#using scripts\mp\supers;
+#using scripts\mp\laststand;
+#using scripts\mp\perk_machines;
+#using scripts\mp\zm\systems\zm_laststand;
 
 #namespace zm_relic_rebalance;
 
@@ -367,7 +373,7 @@ function init()
 
     // Lower-case name parts that NEVER get the damage bonus, whatever their
     // category (add an enemy here if debug shows it as "normal").
-    // v1.1: every boss by its internal name (from the dump's boss health bar
+    // v10.0: every boss by its internal name (from the dump's boss health bar
     // and AI type files), as a backup to the "boss" category check.
     level.gsr_never_doubled = [];
     level.gsr_never_doubled[ level.gsr_never_doubled.size ] = "caltheris";
@@ -385,7 +391,7 @@ function init()
     // +50% like normal armored zombies. 0 = they deal normal damage.
     level.gsr_boss_summons_doubled = 1;
 
-    // v2.0 ------------------------------------
+    // v10.0 ------------------------------------
     // Enemy damage multiplier with the Golden Spork (stock 2 = +100%).
     level.gsr_enemy_damage_mult = 1.5;
 
@@ -393,15 +399,15 @@ function init()
     level.gsr_base_health_no_jug = 100;
 
     // 1 = no armored zombies in normal rounds (they can spawn while a boss
-    // is alive). 0 = stock spawning. v2.4: off.
+    // is alive). 0 = stock spawning. v10.0: off.
     level.gsr_block_armored_spawns = 0;
 
-    // v2.4: armored zombies deal normal damage to your health, and wear
+    // v10.0: armored zombies deal normal damage to your health, and wear
     // your armor down this much faster (1.5 = +50%, 1 = stock).
     level.gsr_armored_armor_wear_mult = 1.5;
     level.gsr_armored_names = [];
     level.gsr_armored_names[ level.gsr_armored_names.size ] = "armored";
-    // v2.5: 1 = armored zombies hit your health exactly as hard as a normal
+    // v10.0: 1 = armored zombies hit your health exactly as hard as a normal
     // zombie of the same round. 0 = their stock (harder) hits.
     level.gsr_armored_match_normal = 1;
     // Subclass used as the "normal zombie" reference.
@@ -421,7 +427,7 @@ function init()
     // the +50% or from the mitigation nerf). 0 = no change to wear.
     level.gsr_armor_wear_as_no_relic = 1;
 
-    // v2.1 ------------------------------------
+    // v10.0 ------------------------------------
     // Round damage scaling: stock up to this round, slower after it.
     level.rr_scaling_slow_from_round = 51;
     // 2 = steps come every 20 rounds instead of 10. 1 = stock.
@@ -434,13 +440,13 @@ function init()
     // bosses after 51, and normal zombies' armor damage up to its round-61
     // cap, which would then be reached at round 71).
     level.rr_scaling_skip_cursed_reimagined = 1;
-    // v2.3: enemy categories that ALWAYS get this mod's round scaling, even
+    // v10.0: enemy categories that ALWAYS get this mod's round scaling, even
     // with Cursed Reimagined running (the mod's change wins over CR's for
     // them). Add "elite" / "special" here to include those too.
     level.rr_scaling_cr_priority = [];
     level.rr_scaling_cr_priority[ level.rr_scaling_cr_priority.size ] = "boss";
 
-    // v2.7 LAWYER'S PEN ----------------------
+    // v10.0 LAWYER'S PEN ----------------------
     // 1 = rework on. 0 = stock Lawyer's Pen.
     level.rr_lawyers_pen = 1;
     // 1 = Mimic props drop on odd rounds (1, 3, 5...). 0 = even rounds.
@@ -448,25 +454,34 @@ function init()
     // 1 = clear the relic's Mimic props when a round ends.
     level.rr_pen_clear_on_round_end = 1;
 
-    // v2.8 DRAGON WINGS ----------------------
+    // v10.0 DRAGON WINGS ----------------------
     // 1 = rework on. 0 = stock Dragon Wings (no power-ups).
     level.rr_dragon_wings = 1;
     // 1 = if no power-up dropped during the round, the round's last zombie
     // drops one. 0 = at most 1 per round, but a round can have none.
-    level.rr_wings_guarantee = 0;   // v7.4: no guaranteed last-zombie drop
+    level.rr_wings_guarantee = 0;   // v10.0: no guaranteed last-zombie drop
 
-    // v2.9 ROCKET (no scorestreaks relic) -----
+    // v10.0 ROCKET (no scorestreaks relic) -----
     // 1 = rework on. 0 = stock Rocket.
     level.rr_rocket = 1;
     // Scorestreaks the crafting table may still make with the relic on.
     level.rr_rocket_craft_ok = [];
     level.rr_rocket_craft_ok[ level.rr_rocket_craft_ok.size ] = "zm_bernard_primary";     // Totenreich: Glocke
     level.rr_rocket_craft_ok[ level.rr_rocket_craft_ok.size ] = "zm_bernard_secondary";   // Totenreich: Wunderbarrage
+    level.rr_rocket_craft_ok[ level.rr_rocket_craft_ok.size ] = "combat_bow";             // v10.0: Combat Bow (Kowakujo)
     // The scorestreak HUD is hidden while a player is this close to a
     // crafting table (that same switch hides scorestreaks in its list).
     level.rr_rocket_craft_radius = 250;
+    // v10.0: maps where the crafting table keeps showing scorestreaks, so the
+    // quest ones (Glocke, Wunderbarrage, Combat Bow) can be seen and bought.
+    // The menu can only show or hide ALL scorestreaks at once (one switch for
+    // the whole type), so the others show there too, but the crafting filter
+    // refuses them (only the three above can be crafted).
+    level.rr_rocket_show_maps = [];
+    level.rr_rocket_show_maps[ level.rr_rocket_show_maps.size ] = "zm_sat_locust";   // Totenreich
+    level.rr_rocket_show_maps[ level.rr_rocket_show_maps.size ] = "zm_sat_hornet";   // Kowakujo
 
-    // v3.0 POWER SWITCH ----------------------
+    // v10.0 POWER SWITCH ----------------------
     // 1 = rework on. 0 = stock Power Switch.
     level.rr_power_switch = 1;
     // Pools: ref, rarity. Rarities from the game's item spawn entries.
@@ -494,48 +509,48 @@ function init()
     level.rr_ps_other_rarity[ "equip_smart_seeker" ] = 2;
     level.rr_ps_other_rarity[ "equip_smoke" ] = 2;
 
-    // v3.1 GRAMOPHONE ------------------------
+    // v10.0 GRAMOPHONE ------------------------
     // 1 = rework on. 0 = stock Gramophone.
     level.rr_gramophone = 1;
     // Damage multiplier for everything you deal with the relic on (stock 1.25).
     level.rr_gramo_damage_mult = 2;
 
-    // v3.2 VRILL SPHERE ----------------------
+    // v10.0 VRILL SPHERE ----------------------
     // 1 = rework on. 0 = stock Vrill Sphere.
     level.rr_vrill_sphere = 1;
 
-    // v3.3 STUFFED ELEPHANT ------------------
+    // v10.0 STUFFED ELEPHANT ------------------
     // 1 = rework on. 0 = stock Stuffed Elephant.
     level.rr_stuffed_elephant = 1;
     // Regen delay with the relic, in seconds (stock is about 6).
     level.rr_elephant_delay_seconds = 3;
 
-    // v3.4 VALKYRIE HELMET -------------------
+    // v10.0 VALKYRIE HELMET -------------------
     // 1 = rework on. 0 = stock Valkyrie Helmet.
     level.rr_valkyrie_helmet = 1;
     // Max electric fields per round, all players together.
     level.rr_valk_max_per_round = 1;
     // Must match the relic's spawn radius (bundle: 300).
     level.rr_valk_radius = 300;
-    // v5.3: 1 = the mod spawns the fields itself (same effect, same damage
-    // as stock) and logs each step. 0 = the game spawns them (v5.2 and older).
+    // v10.0: 1 = the mod spawns the fields itself (same effect, same damage
+    // as stock) and logs each step. 0 = the game spawns them (v10.0 and older).
     level.rr_valk_own_spawn = 0;
 
-    // v3.5 FILM REEL -------------------------
+    // v10.0 FILM REEL -------------------------
     // 1 = rework on. 0 = stock Film Reel.
     level.rr_film_reel = 1;
 
-    // v3.6 BLOOD VIALS -----------------------
+    // v10.0 BLOOD VIALS -----------------------
     // 1 = rework on. 0 = stock Blood Vials (augments off).
     level.rr_blood_vials = 1;
 
-    // v3.7 CIVIL PROTECTOR HEAD --------------
+    // v10.0 CIVIL PROTECTOR HEAD --------------
     // 1 = rework on. 0 = stock (every 100 kills).
     level.rr_civil_protector = 1;
     // Kills per lost perk.
     level.rr_cph_kills = 350;
 
-    // v3.8 MANGLER HELMET --------------------
+    // v10.0 MANGLER HELMET --------------------
     // 1 = rework on. 0 = stock Mangler Helmet.
     level.rr_mangler_helmet = 1;
     // Chance (%) before the swap round that a Legendary tool / PaP 3
@@ -544,7 +559,7 @@ function init()
     // From this round on it is always swapped.
     level.rr_mh_full_swap_round = 40;
 
-    // v3.9 AGARTHAN DEVICE -------------------
+    // v10.0 AGARTHAN DEVICE -------------------
     // 1 = rework on. 0 = stock Agarthan Device.
     level.rr_agarthan = 1;
     // Elemental types used on the changed rounds (armored Agni left out).
@@ -552,30 +567,34 @@ function init()
     level.rr_ag_types[ level.rr_ag_types.size ] = "zombie_base_luna";
     level.rr_ag_types[ level.rr_ag_types.size ] = "zombie_base_toxic";
 
-    // v4.0 MUSIC BOX -------------------------
+    // v10.0 MUSIC BOX -------------------------
     // 1 = rework on. 0 = stock Music Box.
     level.rr_music_box = 1;
     // Extra points for a critical kill with the relic on (stock critical
     // kill is 100, so 100 extra = 200). Double Points doubles the bonus too.
     level.rr_mb_crit_kill_bonus = 100;
 
-    // v7.2 MANNEQUIN TURRET (No Armor) -----
-    // 1 = the relic works with Cursed Reimagined (CR switches the game's
-    // no-armor flag off because it also blocks armor purchases): no normal
-    // armor, and CR's armor wall sells Golden Armor directly at CR's price.
+    // v10.0 MANNEQUIN TURRET -----
+    // 1 = the relic only disables TEDD tasks (armor is normal).
+    // 0 = stock Mannequin Turret (no armor).
     level.rr_mannequin = 1;
 
-    // v6.7 WRESTLING BELT ------------------
+    // v10.0 TEDDY BEAR (level.rr_teddy) -----
+    // 1 = round start delay still cut by 75% (stock), but the normal
+    // round-end music plays instead of the short relic one.
+    level.rr_teddy = 1;
+
+    // v10.0 WRESTLING BELT ------------------
     // 1 = rework on: weapon wall-buys randomize every round even with
     // Cursed Reimagined's Green lock (the stock relic skips locked walls).
     level.rr_wrestling_belt = 1;
 
-    // v4.1 MENU / PAUSE MENU TEXT -----------
+    // v10.0 MENU / PAUSE MENU TEXT -----------
     // 1 = tell the Lua file which reworked relics are active (dvar
     // rr_relics), so the pause menu can show their new descriptions.
     level.rr_ui_relic_list = 1;
 
-    // v8.4 DANCING ARNIE (level.rr_dancing_arnie) -----
+    // v10.0 DANCING ARNIE (level.rr_dancing_arnie) -----
     // 1 = Dancing Arnie no longer makes perk machines give random perks.
     // Instead it turns on Cursed Reimagined's hard armor (needs CR running):
     // vs normal zombies Turtle Shell blocks half its normal front share and
@@ -583,14 +602,49 @@ function init()
     // specials / elites and the boss's own attacks use stock BO7 armor.
     level.rr_dancing_arnie = 1;
 
-    // 1 = show "Relic Rebalance v5.0 loaded" on screen when you spawn, so you
+    // v10.0 SEED (level.rr_seed) -----
+    // 1 = Mystery Box stays on, but each player can only buy from it
+    // level.rr_seed_buys times; after that the box stops working for him.
+    level.rr_seed = 1;
+    level.rr_seed_buys = 2;
+
+    // v10.0 SPIDER FANG (level.rr_spider_fang) -----
+    // 1 = perk prices work normally again; Der Wunderfizz is disabled.
+    level.rr_spider_fang = 1;
+
+    // v10.0 GONG (level.rr_gong) -----
+    // 1 = "No Field Upgrade": while the relic is on, every player's Field
+    // Upgrade is removed (and given back on the next spawn if it turns off).
+    // 0 = stock Gong (starts charged, only Full Power charges it).
+    level.rr_gong = 1;
+
+    // v10.0 FOCUSING STONE (level.rr_stone) -----
+    // 1 = classic Quick Revive with the relic: Dying Wish / Last Chance off,
+    // QR revives you (solo 3, +1 with Emergency Medkit; coop 1 only with
+    // Emergency Medkit), no self revives, solo QR needs no power,
+    // QR 500 solo / 1500 coop. 0 = stock Focusing Stone.
+    level.rr_stone = 1;
+    level.rr_stone_qr_revives = 3;   // Quick Revive revives per match (solo, +1 with Emergency Medkit)
+    level.rr_stone_qr_delay = 8;     // seconds down before Quick Revive gets you up
+    level.rr_stone_take_qr = 1;      // 1 = Quick Revive perk is lost when it revives you (classic)
+    level.rr_stone_revive_text = 0;  // 1 = "Reviving <name>" in the middle of the screen when QR picks you up
+    level.rr_stone_revive_bar = 1;   // 1 = stock revive bar fills during the QR wait
+    level.rr_stone_revive_bar_state = 6;   // revive bar style (6 = being revived by <name>; try 16 = self revive bar)
+    // v10.0 CURSED REIMAGINED REVIVE SYSTEM (on/off: level.cursed_revive in
+    // zm_cursed_reimagined.gsc). Solo self revives per match from Quick
+    // Revive (+1 with Emergency Medkit).
+    level.rr_crr_max = 3;
+    level.rr_stone_debug = 0;        // 1 = "[Revive]" lines saved to kronos/revivelog/revive.json
+    level.rr_stone_debug_screen = 0; // 1 = also show them on screen
+
+    // 1 = show "Relic Rebalance v10.0 loaded" on screen when you spawn, so you
     // can tell the file is running.
     level.rr_show_loaded = 0;
 
-    // v6.2 TEST: 1 = print what the reworks do on screen as it happens
+    // v10.0 TEST: 1 = print what the reworks do on screen as it happens
     // (only on events, never on a timer). 0 = off.
     level.rr_test_print = 0;
-    // v6.9 TEST: 1 = one Power Switch line per swap (what you had, what you
+    // v10.0 TEST: 1 = one Power Switch line per swap (what you had, what you
     // got). Set to 0 once the counts are right.
     level.rr_ps_print = 0;   // 1 = Power Switch / Mannequin Turret test lines
 
@@ -598,12 +652,12 @@ function init()
     // 1 = on-screen list of which enemy types keep / lose the +50%.
     level.gsr_debug = 0;
 
-    // v5.0 CRASH DIAGNOSTICS -----------------
+    // v10.0 CRASH DIAGNOSTICS -----------------
     // 1 = count what every part of the mod does and send a summary to the Lua
     // file each second (shown on screen in a match when its DIAG_HUD = 1).
-    level.rr_diag = 0;   // v5.7: debug line off (it builds text every second). 1 = on
+    level.rr_diag = 0;   // v10.0: debug line off (it builds text every second). 1 = on
 
-    // v4.9 TESTING SWITCHES (crash hunt) -----
+    // v10.0 TESTING SWITCHES (crash hunt) -----
     // 1 = Golden Spork rework on (armor / health / zombie damage hooks; these
     //     run in every match, with or without the relic). 0 = all of it off.
     level.rr_spork_rework = 1;
@@ -653,6 +707,7 @@ function init()
         level thread gsr_relic_watch();
         level thread gsr_existing_players();
         level thread gsr_armored_spawn_watch();
+        level thread gsr_install_exempt_undo();
     }
     if ( level.rr_round_scaling >= 1 )
     {
@@ -672,14 +727,26 @@ function init()
     level thread rr_mh_watch();
     level thread rr_mb_watch();
     level thread rr_wcb_watch();
-    level thread rr_mq_watch();
+    level thread rr_mq_hook();
+    level thread rr_teddy_hook();
+    // v10.0: zm_music picks the round-end music in "on_round_end";
+    // "on_round_end_immediate" runs just before it.
+    callback::add( "on_round_end_immediate", &rr_teddy_round_end );
+    // v10.0: zm_music plays the round-start music here (see rr_teddy_round_end).
+    callback::add( "on_round_ai_spawn_started", &rr_teddy_round_music_start );
     level callback::add( #"player_used_item", &rr_egg_used );
-    level thread rr_mq_latch_watch();
-    level thread rr_mq_status();
     callback::add( "on_round_end", &rr_wb_on_round_end );
     callback::add( "on_zombie_ai_killed", &rr_mb_on_zombie_killed );
     level thread rr_ui_watch();
     level thread rr_arnie_watch();
+    level thread rr_seed_hook();
+    level thread rr_fang_hook();
+    level thread rr_gong_hook();
+    level thread rr_stone_watch();
+    level thread rr_stone_power_watch();
+    level thread rr_crr_watch();
+    level thread rr_aug_debug_watch();
+    callback::add( "magicbox_used", &rr_seed_box_used );
     callback::add( #"player_spawned", &rr_loaded_message );
     callback::add( "on_round_start", &rr_ag_on_round_start );
     callback::add( "on_agent_spawned", &rr_ag_on_agent_spawned );
@@ -688,7 +755,6 @@ function init()
     callback::add( "on_agent_spawned", &rr_wings_on_agent_spawned );
     callback::add( "on_round_last_ai_killed", &rr_wings_on_last_ai_killed );
     callback::add( "on_round_end", &rr_pen_on_round_end );
-    logstring( "[Relic Rebalance v8.3] loaded" );
 }
 
 // -------------------- WHO GETS THE +50% --------------------
@@ -728,7 +794,7 @@ function private gsr_category( ai )
     return category;
 }
 
-// v2.4: armored zombie (zombie_base_armored_light / _heavy / _agni ...).
+// v10.0: armored zombie (zombie_base_armored_light / _heavy / _agni ...).
 function private gsr_is_armored( ai )
 {
     return isdefined( ai ) && gsr_name_in( ai, level.gsr_armored_names );
@@ -800,9 +866,28 @@ function private gsr_setup()
     {
         return;   // normal / hellhound: keeps the +50%, untouched
     }
+    // v10.0: bosses, elites and specials are never wrapped. Their own damage
+    // override (Veytharion's missile / Tessie rules, ...) stays untouched;
+    // the Golden Spork x2 is undone for them in gsr_exempt_undo() instead.
+    if ( !gsr_is_armored( self ) )
+    {
+        return;
+    }
 
     while ( true )
     {
+        // v10.0: no Golden Spork -> the enemy keeps its own damage override
+        // (e.g. Veytharion's Tessie / missile rules), not wrapped by us.
+        if ( !istrue( level.gsr_spork_on ) )
+        {
+            if ( self.ai_attack_damage_override === &gsr_override )
+            {
+                self.ai_attack_damage_override = self.gsr_orig_override;
+            }
+            self.gsr_wrapped = 0;
+            wait 0.25;
+            continue;
+        }
         if ( !istrue( self.gsr_wrapped ) || !( self.ai_attack_damage_override === &gsr_override ) )
         {
             // Keep whatever the game put there (if anything) and call it first.
@@ -813,13 +898,13 @@ function private gsr_setup()
             self.ai_attack_damage_override = &gsr_override;
             self.gsr_wrapped = 1;
         }
-        // v1.1: bosses set their own override during the fight (Veytharion's
+        // v10.0: bosses set their own override during the fight (Veytharion's
         // missiles: zombie_hermes_missile.gsc), so re-check quickly.
         wait 0.25;
     }
 }
 
-// v2.5: remember what a normal zombie hits for (it changes with the round,
+// v10.0: remember what a normal zombie hits for (it changes with the round,
 // and Cursed Reimagined pins it), from the latest normal zombie to spawn.
 function private gsr_record_normal_ref()
 {
@@ -833,7 +918,7 @@ function private gsr_record_normal_ref()
     }
 }
 
-// v2.5: multiplier that turns this armored zombie's hit into a normal
+// v10.0: multiplier that turns this armored zombie's hit into a normal
 // zombie's hit. Fallback before any normal zombie spawned: base 30 / 35.
 function private gsr_armored_ratio( attacker )
 {
@@ -858,6 +943,59 @@ function private gsr_armored_ratio( attacker )
 
 // Called by zm_player_damage.gsc right after the relic multiplier:
 // [[ override ]]( idamage, attacker, objweapon, smeansofdeath, vpoint )
+// v10.0: zm_player_damage::on_zm_player_damage() multiplies AI hits by the
+// relic's value (level.var_3f27e31a208b760f), runs the attacker's own
+// ai_attack_damage_override, then takes
+//   callsharedfunc( #"zm", #"hash_364bf98dfc68dd24", dmg_struct ) ?? idamage
+// (no stock script registers that one). It is used here to give bosses,
+// elites and specials back their normal damage while the Golden Spork is on,
+// without wrapping their override. Any function already registered there is
+// kept and called first.
+function private gsr_install_exempt_undo()
+{
+    level endon( #"game_ended" );
+    wait 1;
+    if ( istrue( level.gsr_exempt_undo_hooked ) )
+    {
+        return;
+    }
+    if ( utility::issharedfuncdefined( #"zm", #"hash_364bf98dfc68dd24" ) )
+    {
+        level.gsr_orig_exempt_hook = utility::getsharedfunc( #"zm", #"hash_364bf98dfc68dd24" );
+    }
+    utility::registersharedfunc( #"zm", #"hash_364bf98dfc68dd24", &gsr_exempt_undo );
+    level.gsr_exempt_undo_hooked = 1;
+}
+
+function private gsr_exempt_undo( dmg_struct )
+{
+    idamage = dmg_struct.idamage;
+    if ( isdefined( level.gsr_orig_exempt_hook ) )
+    {
+        idamage = self [[ level.gsr_orig_exempt_hook ]]( dmg_struct ) ?? idamage;
+    }
+    mult = level.var_3f27e31a208b760f;
+    if ( !istrue( level.gsr_spork_on ) || !isdefined( idamage ) || !isdefined( mult ) || mult <= 1 )
+    {
+        return idamage;
+    }
+    attacker = dmg_struct.eattacker;
+    if ( isdefined( attacker ) && isdefined( attacker.gunner ) )
+    {
+        attacker = attacker.gunner;
+    }
+    if ( !isdefined( attacker ) || !isai( attacker ) || gsr_is_armored( attacker ) || !gsr_is_exempt( attacker ) )
+    {
+        return idamage;
+    }
+    undone = int( idamage / mult );
+    if ( idamage > 0 && undone < 1 )
+    {
+        undone = 1;
+    }
+    return undone;
+}
+
 function gsr_override( idamage, attacker, objweapon, smeansofdeath, vpoint )
 {
     rr_d( "spork_hit" );
@@ -874,7 +1012,7 @@ function gsr_override( idamage, attacker, objweapon, smeansofdeath, vpoint )
         return idamage;   // no Golden Spork: unchanged
     }
 
-    // v2.5: armored zombie -> same health damage as a normal zombie. The
+    // v10.0: armored zombie -> same health damage as a normal zombie. The
     // ratio is remembered so the armor code can keep their armor damage.
     if ( isdefined( attacker ) && gsr_is_armored( attacker ) )
     {
@@ -950,7 +1088,7 @@ function private gsr_debug_report( exempt )
 }
 
 // =====================================================================
-// v2.0: RELIC WATCH  (x2 -> x1.5, and "is the Golden Spork on?")
+// v10.0: RELIC WATCH  (x2 -> x1.5, and "is the Golden Spork on?")
 // =====================================================================
 
 function private gsr_relic_watch()
@@ -978,13 +1116,13 @@ function private gsr_relic_watch()
 }
 
 // =====================================================================
-// v2.0: PLAYERS  (100 health without Jug, armor hooks)
+// v10.0: PLAYERS  (100 health without Jug, armor hooks)
 // =====================================================================
 
 function private gsr_existing_players()
 {
     level endon( #"game_ended" );
-    // v2.6: keeps checking, so a player whose spawn callback was missed
+    // v10.0: keeps checking, so a player whose spawn callback was missed
     // (joined during load, hot join) still gets the health / armor loop.
     while ( true )
     {
@@ -1037,7 +1175,17 @@ function private gsr_player_loop()
         if ( isalive( self ) )
         {
             self gsr_health_tick();
-            self gsr_armor_hook_tick();
+            // v10.0: the armor hooks are only installed while the Golden Spork
+            // is on; otherwise the game's / Cursed Reimagined's own armor
+            // hooks are put back untouched.
+            if ( istrue( level.gsr_spork_on ) )
+            {
+                self gsr_armor_hook_tick();
+            }
+            else
+            {
+                self gsr_armor_unhook();
+            }
         }
         wait 0.25;
     }
@@ -1066,7 +1214,7 @@ function private gsr_health_tick()
 
     if ( istrue( level.gsr_spork_on ) && !has_jug )
     {
-        // v2.6: no longer needs the max health to equal the match-rules
+        // v10.0: no longer needs the max health to equal the match-rules
         // value. Anything above 100 is cut, unless an overheal (health
         // overcharge) is running right now - that one cleans itself up and
         // the next tick cuts it then.
@@ -1095,7 +1243,7 @@ function private gsr_health_tick()
     self gsr_health_debug( "" );
 }
 
-// v2.6: level.gsr_debug = 1 shows what the health check sees (when it
+// v10.0: level.gsr_debug = 1 shows what the health check sees (when it
 // changes), so a wrong max health can be traced.
 function private gsr_health_debug( note )
 {
@@ -1117,6 +1265,22 @@ function private gsr_health_debug( note )
     }
     self.gsr_last_health_debug = text;
     self iprintln( text );
+}
+
+// v10.0: removes our armor wrappers and gives back what they wrapped.
+function private gsr_armor_unhook()
+{
+    if ( self.callback_armor_damage_override === &gsr_armor_absorb )
+    {
+        self.callback_armor_damage_override = self.gsr_orig_armor_absorb;
+        self.gsr_orig_armor_absorb = undefined;
+    }
+    if ( self.callback_armor_post_damage_override === &gsr_armor_post )
+    {
+        self.callback_armor_post_damage_override = self.gsr_orig_armor_post;
+        self.gsr_orig_armor_post = undefined;
+    }
+    self.gsr_wear_scale = undefined;
 }
 
 // Keeps our armor hooks installed, wrapping anything the game put there.
@@ -1142,7 +1306,7 @@ function private gsr_armor_hook_tick()
 }
 
 // =====================================================================
-// v2.0: ARMOR
+// v10.0: ARMOR
 // =====================================================================
 
 // Stock zm_armor.gsc armor_damage_absorbed() mitigation, recomputed.
@@ -1255,8 +1419,8 @@ function gsr_armor_absorb( damage, eattacker, einflictor, smeansofdeath )
     hit_mult = gsr_hit_mult( eattacker );
     new_absorbed = absorbed * level.gsr_armor_mitigation_scale;
 
-    // v2.4: armored zombies wear armor faster than stock.
-    // v2.5: and their armor damage is based on their stock (pre-match) hit.
+    // v10.0: armored zombies wear armor faster than stock.
+    // v10.0: and their armor damage is based on their stock (pre-match) hit.
     wear_bonus = 1;
     real_attacker = undefined;
     if ( isdefined( eattacker ) )
@@ -1308,7 +1472,7 @@ function gsr_armor_post( damageabsorbed, attacker, smeansofdeath )
 }
 
 // =====================================================================
-// v2.0: NO ARMORED ZOMBIES OUTSIDE BOSS FIGHTS
+// v10.0: NO ARMORED ZOMBIES OUTSIDE BOSS FIGHTS
 // =====================================================================
 
 function private gsr_boss_alive()
@@ -1424,10 +1588,10 @@ function private gsr_fog_armored( on )
 }
 
 // =====================================================================
-// v2.1: ROUND DAMAGE SCALING  (every 20 rounds instead of 10 after 51)
+// v10.0: ROUND DAMAGE SCALING  (every 20 rounds instead of 10 after 51)
 // =====================================================================
 
-// v2.3: true = this enemy always gets this mod's round scaling, even with
+// v10.0: true = this enemy always gets this mod's round scaling, even with
 // Cursed Reimagined running. self = the enemy being scaled.
 function rr_scaling_has_priority()
 {
@@ -1453,8 +1617,8 @@ function rr_scaled_round( real_round )
     {
         return real_round;
     }
-    // v2.2: Cursed Reimagined runs its own damage tiers; leave them alone...
-    // v2.3: ...except for bosses (and any category listed in
+    // v10.0: Cursed Reimagined runs its own damage tiers; leave them alone...
+    // v10.0: ...except for bosses (and any category listed in
     // level.rr_scaling_cr_priority), which always get this mod's scaling.
     if ( level.rr_scaling_skip_cursed_reimagined >= 1 && istrue( level.cursed_damage_tier_hooked ) && !( self rr_scaling_has_priority() ) )
     {
@@ -1465,7 +1629,7 @@ function rr_scaled_round( real_round )
 
 // Installs our wrapper on the game's damage scaling function ONCE, keeping
 // whatever was there (stock, or Cursed Reimagined's wrapper) and calling it.
-// v2.2: never re-wraps. Cursed Reimagined also wraps this function; if it
+// v10.0: never re-wraps. Cursed Reimagined also wraps this function; if it
 // installs after us it wraps OUR wrapper, and re-wrapping it again would make
 // the two call each other forever. Installing once avoids that.
 function private rr_scaling_hook_watch()
@@ -1481,7 +1645,6 @@ function private rr_scaling_hook_watch()
     }
     if ( !utility::issharedfuncdefined( #"zombie", #"hash_e27e55920dabe660" ) )
     {
-        logstring( "[Relic Rebalance] damage scaling func not found; round scaling change off" );
         return;
     }
     current = utility::getsharedfunc( #"zombie", #"hash_e27e55920dabe660" );
@@ -1522,7 +1685,7 @@ function rr_damage_scaling( fixed_round_number )
 }
 
 // =====================================================================
-// v2.7: LAWYER'S PEN  (Mimic props every other round, cleared at round end)
+// v10.0: LAWYER'S PEN  (Mimic props every other round, cleared at round end)
 // =====================================================================
 
 // The relic's Mimic settings struct, if the Lawyer's Pen is active.
@@ -1654,7 +1817,7 @@ function private rr_pen_debug( text )
 }
 
 // =====================================================================
-// v2.8: DRAGON WINGS  (1 power-up per round, full cycle before repeats)
+// v10.0: DRAGON WINGS  (1 power-up per round, full cycle before repeats)
 // =====================================================================
 
 function private rr_wings_on()
@@ -1689,18 +1852,18 @@ function private rr_wings_watch()
             {
                 level.rr_wings_stock_max = root.powerup_vars[ "powerup_drop_max_per_round" ];
             }
-            // v7.1: the ORDER is the game's own classic cycle (WaW / BO1 /
+            // v10.0: the ORDER is the game's own classic cycle (WaW / BO1 /
             // BO3: the list is shuffled, dropped in order, reshuffled when it
             // runs out, never starting with the one that just dropped). This
             // only sets how many can drop.
             if ( rr_wings_boss_active() )
             {
-                // v4.6: final encounters drop power-ups like normal.
+                // v10.0: final encounters drop power-ups like normal.
                 root.powerup_vars[ "powerup_drop_max_per_round" ] = level.rr_wings_stock_max;
             }
             else if ( istrue( level.rr_wings_reward_round ) )
             {
-                // v4.6: max ammo round: nothing drops from kills, only the
+                // v10.0: max ammo round: nothing drops from kills, only the
                 // round's max ammo at the end.
                 root.powerup_vars[ "powerup_drop_max_per_round" ] = 0;
             }
@@ -1714,7 +1877,7 @@ function private rr_wings_watch()
     }
 }
 
-// v4.6: true while a final encounter (boss fight) is on: a boss is alive.
+// v10.0: true while a final encounter (boss fight) is on: a boss is alive.
 function private rr_wings_boss_active()
 {
     if ( !isdefined( level.rr_wings_bosses ) )
@@ -1755,7 +1918,7 @@ function private rr_wings_on_agent_spawned( params )
     level.rr_wings_bosses[ level.rr_wings_bosses.size ] = agent;
 }
 
-// v4.6: special "bonus" drops (elites etc.) ignore the per-round cap. With
+// v10.0: special "bonus" drops (elites etc.) ignore the per-round cap. With
 // the relic they only happen when no power-up has dropped yet this round
 // (they use the cycle's pick, so the order holds), never on max ammo rounds;
 // in final encounters they work like normal.
@@ -1846,7 +2009,7 @@ function private rr_wings_can_drop_now( ref )
     return istrue( ok );
 }
 
-// v7.1: next power-up from the game's own cycle (same as the game's
+// v10.0: next power-up from the game's own cycle (same as the game's
 // get_available_next_powerup: step through the shuffled list, reshuffle at
 // the end so the new order never starts with the last one, skip any that
 // can't drop right now).
@@ -1916,7 +2079,7 @@ function private rr_wings_drop_listener()
         {
             continue;
         }
-        // v7.1: the order is the game's own cycle, so this only counts the
+        // v10.0: the order is the game's own cycle, so this only counts the
         // round's drop (used to allow the last-zombie drop / bonus drops).
         if ( istrue( level.rr_wings_reward_round ) && istrue( level.rr_wings_reward_dropping ) )
         {
@@ -1999,7 +2162,7 @@ function private rr_wings_guaranteed_drop( params )
         pos = nav;
     }
 
-    // v7.1: the next power-up in the game's own cycle.
+    // v10.0: the next power-up in the game's own cycle.
     ref = rr_wings_cycle_next();
     if ( !isdefined( ref ) )
     {
@@ -2036,7 +2199,7 @@ function private rr_wings_debug( text )
 }
 
 // =====================================================================
-// v2.9: ROCKET  (scorestreaks from loot; crafting only map exceptions)
+// v10.0: ROCKET  (scorestreaks from loot; crafting only map exceptions)
 // =====================================================================
 
 function private rr_rocket_relic_on()
@@ -2065,14 +2228,18 @@ function private rr_rocket_watch()
                 level.rr_rocket_undone = 1;
                 rr_rocket_debug( "scorestreaks back in the loot pool" );
             }
-            // v4.4: ui_show_killstreaks controls BOTH the scorestreak HUD and
+            // v10.0: ui_show_killstreaks controls BOTH the scorestreak HUD and
             // the scorestreaks in the crafting table list. Keep it off (stock
             // relic) while anyone is at a crafting table, so the list stays
             // hidden; on everywhere else so the HUD shows streaks you pick up.
             // Items without the scorestreak flag (Totenreich's Glocke and
             // Wunderbarrage) still show in the list, as with the stock relic.
             want = 1;
-            if ( rr_rocket_near_crafting() )
+            // v10.0: Kowakujo's Combat Bow is a scorestreak, so hiding the
+            // scorestreaks also hid the Bow from the table list. On Kowakujo
+            // the list stays on; the other scorestreaks are still blocked
+            // by the crafting filter.
+            if ( rr_rocket_near_crafting() && !rr_rocket_show_map() )
             {
                 want = 0;
             }
@@ -2091,6 +2258,23 @@ function private rr_rocket_watch()
         }
         wait 0.1;
     }
+}
+
+// v10.0: true on maps whose quest scorestreaks must stay in the table list.
+function private rr_rocket_show_map()
+{
+    if ( !isdefined( level.mapname ) || !isdefined( level.rr_rocket_show_maps ) )
+    {
+        return false;
+    }
+    foreach ( m in level.rr_rocket_show_maps )
+    {
+        if ( level.mapname == m )
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 // True while any player is at (or using) a crafting table.
@@ -2193,7 +2377,7 @@ function private rr_rocket_debug( text )
 }
 
 // =====================================================================
-// v3.0: POWER SWITCH  (equipment only switches within its own rarity)
+// v10.0: POWER SWITCH  (equipment only switches within its own rarity)
 // =====================================================================
 
 function rr_ps_item( ref, rarity )
@@ -2317,7 +2501,7 @@ function private rr_ps_switch_slot( slot, pool )
         return;
     }
 
-    // v8.0: what you had, if it can be read in this build...
+    // v10.0: what you had, if it can be read in this build...
     ammo = self rr_ps_count( current, slot );
     // ...and the new item's max (this read works: equipment_mp's max).
     gamemax = self equipment_mp::getequipmentmaxammo( new_ref, undefined, slot );
@@ -2346,8 +2530,16 @@ function private rr_ps_switch_slot( slot, pool )
     // the failed read, so the item kept its default of 1).
     self equipment_mp::setequipmentammo( new_ref, newammo );
     self rr_ps_hud( slot, newammo, hudmax );
+    // v10.0: the re-sets below run on their own, so the player is only locked
+    // out of interactions for the 2 frames of the swap itself.
+    self thread rr_ps_reapply( slot, current, new_ref, newammo, hudmax, ammo, how );
+}
 
-    // Set it again twice so nothing that runs after the swap can undo it.
+// v10.0: sets the count again twice so nothing that runs after the swap can
+// undo it (was inline, which kept interactions off for ~3 s).
+function private rr_ps_reapply( slot, current, new_ref, newammo, hudmax, ammo, how )
+{
+    self endon( #"disconnect" );
     delays = [ 0.5, 1.0 ];
     foreach ( d in delays )
     {
@@ -2372,7 +2564,7 @@ function private rr_ps_switch_slot( slot, pool )
     self rr_ps_debug( "had " + had + " " + rr_ps_name( current ) + ", gave " + newammo + " " + rr_ps_name( new_ref ) + " (" + how + ")" );
 }
 
-// v7.0: readable item names for the Power Switch line.
+// v10.0: readable item names for the Power Switch line.
 function private rr_ps_name( ref )
 {
     switch ( ref )
@@ -2397,7 +2589,7 @@ function private rr_ps_name( ref )
     return "" + ref;
 }
 
-// v7.5: the equipment weapon for ref, found the way the game's own
+// v10.0: the equipment weapon for ref, found the way the game's own
 // setequipmentammo finds it: walk your offhand weapons and match by name.
 // Each step is its own small function: if one errors in this build, the
 // caller just gets nothing back and tries the next way.
@@ -2425,7 +2617,7 @@ function private rr_ps_weapon( ref, slot )
     return undefined;
 }
 
-// v7.7: the item's plain table weapon - what the game's own count read
+// v10.0: the item's plain table weapon - what the game's own count read
 // (equipment_mp::getequipmentammo) is built on, minus its failing step.
 function private rr_ps_weapon_table( ref )
 {
@@ -2460,7 +2652,7 @@ function private rr_ps_weapon_offhand( ref )
 
 function private rr_ps_matches( w, ref )
 {
-    // v7.8: compare names directly (a weapon name can't be turned into
+    // v10.0: compare names directly (a weapon name can't be turned into
     // text in this build - that made every match fail).
     info = equipment_mp::getequipmenttableinfo( ref );
     if ( isdefined( info ) && isdefined( info.objweapon ) && info.objweapon.basename == w.basename )
@@ -2469,42 +2661,6 @@ function private rr_ps_matches( w, ref )
     }
     r = equipment_mp::getequipmentreffromweaponname( w.basename );
     return isdefined( r ) && r == ref;
-}
-
-// v7.6 TEST: every offhand weapon you hold, with its clip and total ammo.
-function private rr_ps_offhand_list()
-{
-    list = self getweaponslistoffhands();
-    if ( !isdefined( list ) )
-    {
-        return "no offhand list";
-    }
-    out = "";
-    idx = 0;
-    foreach ( w in list )
-    {
-        if ( !isdefined( w ) )
-        {
-            continue;
-        }
-        c = self rr_ps_clip( w );
-        t = self rr_ps_total( w );
-        if ( !isdefined( c ) )
-        {
-            c = "x";
-        }
-        if ( !isdefined( t ) )
-        {
-            t = "x";
-        }
-        idx = idx + 1;
-        out = out + "#" + idx + "=" + c + "/" + t + " ";
-    }
-    if ( out == "" )
-    {
-        out = "empty";
-    }
-    return out;
 }
 
 function private rr_ps_weapon_slot( slot )
@@ -2595,23 +2751,6 @@ function private rr_ps_hud( slot, count, maxammo )
     }
 }
 
-// Sets ref's count on its weapon and updates the HUD.
-function private rr_ps_set( ref, slot, count )
-{
-    w = self rr_ps_weapon( ref, slot );
-    if ( !isdefined( w ) )
-    {
-        return;
-    }
-    self setweaponammoclip( w, count );
-    maxammo = self equipment_mp::getequipmentmaxammo( ref, undefined, slot );
-    if ( !isdefined( maxammo ) || maxammo < count )
-    {
-        maxammo = count;
-    }
-    self rr_ps_hud( slot, count, maxammo );
-}
-
 function private rr_ps_switch_player()
 {
     rr_d( "pswitch" );
@@ -2652,7 +2791,7 @@ function private rr_ps_debug( text )
 }
 
 // =====================================================================
-// v3.1: GRAMOPHONE  (extra ammo cost on every weapon, double damage)
+// v10.0: GRAMOPHONE  (extra ammo cost on every weapon, double damage)
 // =====================================================================
 
 function private rr_gramo_relic_on()
@@ -2768,7 +2907,7 @@ function private rr_gramo_debug( text )
 }
 
 // =====================================================================
-// v3.2: VRILL SPHERE  (only machine perks count toward the 4 limit)
+// v10.0: VRILL SPHERE  (only machine perks count toward the 4 limit)
 // =====================================================================
 
 // Puts this mod's perk-limit tracker in place of the stock one.
@@ -2862,7 +3001,7 @@ function private rr_vrill_debug( text )
 }
 
 // =====================================================================
-// v3.3: STUFFED ELEPHANT  (regen delay 3 s instead of ~6)
+// v10.0: STUFFED ELEPHANT  (regen delay 3 s instead of ~6)
 // =====================================================================
 
 // The modifier value that makes the relic's delay come out to the target.
@@ -2909,7 +3048,7 @@ function private rr_elephant_watch()
                     }
                     if ( p.regendelaymodifiers[ key ] != want )
                     {
-                        // v5.6: the right remove (tryremovehealthregendelay clears a
+                        // v10.0: the right remove (tryremovehealthregendelay clears a
                         // different list, so the add was refused and nothing changed).
                         p playerhealth::function_b1fb4d148779580e( #"regen_delay_relics" );
                         p playerhealth::function_fd91e6d94cab77e7( #"regen_delay_relics", want );
@@ -2939,7 +3078,7 @@ function private rr_elephant_debug( text )
 }
 
 // =====================================================================
-// v3.4: VALKYRIE HELMET  (max 1 electric field per round since v6.1)
+// v10.0: VALKYRIE HELMET  (max 1 electric field per round since v10.0)
 // =====================================================================
 
 function private rr_valk_watch()
@@ -2982,7 +3121,7 @@ function private rr_valk_watch()
                 }
             }
             warn_start = gettime();
-            // v5.2 diag (v8.0: only built when debugging is on - no text
+            // v10.0 diag (v10.0: only built when debugging is on - no text
             // is made on a timer otherwise)
             if ( level.rr_diag >= 1 || level.rr_test_print >= 1 )
             {
@@ -3015,7 +3154,7 @@ function private rr_valk_watch()
                     p.rr_valk_allowed = 1;
                     if ( level.rr_valk_own_spawn >= 1 && gettime() >= warn_start + 4500 )
                     {
-                        p.prev_electric_field_loc = far;   // v5.3: the mod spawns this one itself
+                        p.prev_electric_field_loc = far;   // v10.0: the mod spawns this one itself
                     }
                     else
                     {
@@ -3076,7 +3215,7 @@ function private rr_valk_watch()
     }
 }
 
-// v5.3: same tests the game's check uses.
+// v10.0: same tests the game's check uses.
 function private rr_valk_can_spawn( p )
 {
     b = level.zm_relic_modifiers[ #"electric_fields" ];
@@ -3092,7 +3231,7 @@ function private rr_valk_can_spawn( p )
     return distance2dsquared( p.origin, p.rr_valk_real_prev ) < r * r;
 }
 
-// v5.3: copy of the game's spawn_electric_field, with each step logged.
+// v10.0: copy of the game's spawn_electric_field, with each step logged.
 function private rr_valk_field( position )
 {
     level endon( #"game_ended" );
@@ -3185,7 +3324,7 @@ function private rr_valk_debug( text )
 }
 
 // =====================================================================
-// v3.5: FILM REEL  (one max-PaP weapon; the rest one level below)
+// v10.0: FILM REEL  (one max-PaP weapon; the rest one level below)
 // =====================================================================
 
 function private rr_film_max()
@@ -3366,7 +3505,7 @@ function private rr_film_debug( text )
 }
 
 // =====================================================================
-// v3.6: BLOOD VIALS  (augments shuffled once in-match, loadout untouched)
+// v10.0: BLOOD VIALS  (augments shuffled once in-match, loadout untouched)
 // =====================================================================
 
 function private rr_bv_watch()
@@ -3479,7 +3618,7 @@ function private rr_bv_shuffle_player()
         {
             continue;
         }
-        // v7.8: always give a fresh slot marked augments_erased. The relic's
+        // v10.0: always give a fresh slot marked augments_erased. The relic's
         // own wipe loop (2 s, first 30 s of the match) skips slots with that
         // mark, so the new augments are never wiped again. Nothing else in
         // the game reads the mark.
@@ -3528,7 +3667,7 @@ function private rr_bv_shuffle_player()
     }
     rr_bv_debug( self.name + ": " + changed + " augment slot(s) shuffled" );
 
-    // v7.8 backstop: for 40 s, if anything still clears a slot, give the
+    // v10.0 backstop: for 40 s, if anything still clears a slot, give the
     // pick back (the stock relic also wipes ~2 s after a spawn).
     for ( t = 0; t < 20; t++ )
     {
@@ -3579,7 +3718,7 @@ function private rr_bv_debug( text )
 }
 
 // =====================================================================
-// v3.7: CIVIL PROTECTOR HEAD  (lose a perk every 350 kills)
+// v10.0: CIVIL PROTECTOR HEAD  (lose a perk every 350 kills)
 // =====================================================================
 
 function private rr_cph_watch()
@@ -3610,7 +3749,7 @@ function private rr_cph_watch()
 }
 
 // =====================================================================
-// v3.8: MANGLER HELMET  (Ultra tools / PaP 4 crystals in the loot pool)
+// v10.0: MANGLER HELMET  (Ultra tools / PaP 4 crystals in the loot pool)
 // =====================================================================
 
 function private rr_mh_on()
@@ -3716,7 +3855,7 @@ function private rr_mh_debug( text )
 }
 
 // =====================================================================
-// v3.9: AGARTHAN DEVICE  (elemental every other round, no super sprint,
+// v10.0: AGARTHAN DEVICE  (elemental every other round, no super sprint,
 //                         no armored zombies on those rounds)
 // =====================================================================
 
@@ -3725,7 +3864,7 @@ function private rr_ag_on()
     return level.rr_agarthan >= 1 && isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"elemental_base_zombies" ] );
 }
 
-// v4.8: the elemental type is the one the stock relic itself picked this
+// v10.0: the elemental type is the one the stock relic itself picked this
 // round (its own round-start callback registers it before this runs), so
 // it's always a type the map has. Agni / plain picks are swapped for an
 // elemental type it picked on an earlier round. No engine lookups needed.
@@ -3899,245 +4038,7 @@ function private rr_ag_debug( text )
 }
 
 // =====================================================================
-// v7.2: MANNEQUIN TURRET (No Armor) with Cursed Reimagined
-// Stock: zmmodenoarmor = 1 strips armor (zombie_mode_modifiers
-// function_fc10d319e7a6226f) and only Golden Armor stays. Cursed Reimagined
-// sets zmmodenoarmor back to 0 every 0.1 s (the flag also blocks armor
-// purchases), so the relic did nothing. This keeps the relic's effect
-// without the flag: normal armor is stripped, and the vest level is set to 3
-// so CR's armor wall (next tier = level + 1) offers Golden Armor directly at
-// CR's own Golden price. Armor plate loot is still removed by the relic's
-// own loot callback. Full Armor power-ups still drop (they refill Golden
-// Armor; anyone without Golden Armor is stripped again right after).
-// Only runs while CR is doing that (flag off with the relic active), so
-// without CR the stock relic works as normal.
-// =====================================================================
-
-// v8.1: three independent ways to see the relic is on.
-function private rr_mq_relic_on()
-{
-    if ( istrue( level.rr_mq_latched ) )
-    {
-        return true;   // saw the relic switch the no-armor flag on
-    }
-    if ( isdefined( level.zm_relic_modifiers ) )
-    {
-        if ( isdefined( level.zm_relic_modifiers[ #"no_armor" ] ) )
-        {
-            return true;
-        }
-    }
-    if ( isdefined( level.active_relics ) )
-    {
-        h = getxhashasset( "relic:sat_zm_hornet_omicron_cr" );
-        foreach ( r in level.active_relics )
-        {
-            if ( r === h )
-            {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-// v8.1: the stock relic sets zmmodenoarmor = 1 when it turns on; Cursed
-// Reimagined clears it within 0.1 s. Watch every frame for 5 minutes and
-// remember if it was ever set.
-function private rr_mq_latch_watch()
-{
-    level endon( #"game_ended" );
-    for ( i = 0; i < 18000; i++ )
-    {
-        mm = level.zm_mode_modifiers;
-        if ( isdefined( mm ) )
-        {
-            if ( istrue( mm.zmmodenoarmor ) )
-            {
-                level.rr_mq_latched = 1;
-                return;
-            }
-        }
-        waitframe();
-    }
-}
-
-// v8.1 TEST: one line 30 s in, active or not.
-function private rr_mq_status()
-{
-    level endon( #"game_ended" );
-    wait 30;
-    if ( level.rr_ps_print < 1 || !isdefined( level.players ) )
-    {
-        return;
-    }
-    on = rr_mq_relic_on();
-    act = rr_mq_active();
-    text = "^5[Mannequin Turret] ^1NOT detected^7 (relic off, or not seen)";
-    if ( istrue( act ) )
-    {
-        text = "^5[Mannequin Turret] ^2active^7: Golden Armor at the armor wall";
-    }
-    else if ( istrue( on ) )
-    {
-        text = "^5[Mannequin Turret] ^3relic seen, Cursed Reimagined not running^7 (stock relic runs)";
-    }
-    foreach ( p in level.players )
-    {
-        if ( isdefined( p ) )
-        {
-            p iprintln( text );
-        }
-    }
-}
-
-// v8.0: step by step (no function calls inside && chains).
-function private rr_mq_active()
-{
-    if ( level.rr_mannequin < 1 )
-    {
-        return false;
-    }
-    on = rr_mq_relic_on();
-    if ( !istrue( on ) )
-    {
-        return false;
-    }
-    // v8.2: only with Cursed Reimagined (its armor wall sells tier =
-    // vest level + 1, so it never offers Golden Armor with the relic on).
-    // CR sets level.cursed_armor_cap_round in every mode it runs in.
-    if ( !isdefined( level.cursed_armor_cap_round ) )
-    {
-        return false;
-    }
-    return true;
-}
-
-function private rr_mq_watch()
-{
-    level endon( #"game_ended" );
-    hooked = 0;
-    while ( true )
-    {
-        wait 0.25;
-        act = rr_mq_active();
-        if ( !istrue( act ) )
-        {
-            continue;
-        }
-        if ( !isdefined( level.players ) )
-        {
-            continue;
-        }
-        if ( !hooked )
-        {
-            hooked = 1;
-            rr_ev( "Mannequin Turret: active with Cursed Reimagined (Golden Armor only)" );
-            if ( level.rr_ps_print >= 1 )
-            {
-                foreach ( p in level.players )
-                {
-                    if ( isdefined( p ) )
-                    {
-                        p iprintln( "^5[Mannequin Turret] ^7active: no normal armor, Golden Armor at the armor wall" );
-                    }
-                }
-            }
-        }
-        foreach ( p in level.players )
-        {
-            if ( isdefined( p ) && isalive( p ) )
-            {
-                p rr_mq_strip();
-            }
-        }
-    }
-}
-
-// self = player. Same as the relic's own strip, minus the flag.
-// v7.9: the vest level is set FIRST (so CR's wall offers Golden Armor even
-// if a later step fails), and each armor step is its own small function.
-function private rr_mq_strip()
-{
-    if ( istrue( self.hasgoldenarmorplate ) )
-    {
-        // Golden Armor is allowed (stock relic keeps it too). CR's Golden
-        // purchase expects level-3 armor already on; with the relic you have
-        // none, so fill it once (what the stock relic does for Golden).
-        maxhp = self.maxarmorhealth;
-        if ( !isdefined( maxhp ) || maxhp <= 0 )
-        {
-            self rr_mq_golden_fill();
-        }
-        return;
-    }
-    // CR's wall sells tier ( level + 1 ): level 3 -> Golden Armor next.
-    if ( !( self.platecarrierlevel === 3 ) )
-    {
-        self.platecarrierlevel = 3;
-        self rr_mq_hud_off();
-    }
-    hp = self.armorhealth;
-    maxhp = self.maxarmorhealth;
-    if ( ( isdefined( hp ) && hp > 0 ) || ( isdefined( maxhp ) && maxhp > 0 ) )
-    {
-        self rr_mq_zero_armor();
-        self rr_mq_hud_off();
-    }
-    plates = self rr_mq_plates();
-    if ( isdefined( plates ) && plates > 0 )
-    {
-        self rr_mq_zero_plates();
-    }
-}
-
-// v8.2: level-3 armor for a Golden Armor owner.
-function private rr_mq_golden_fill()
-{
-    self.platecarrierlevel = 3;
-    mx = self zm_armor::get_max_armor_health();
-    if ( !isdefined( mx ) || mx <= 0 )
-    {
-        mx = 501;
-    }
-    self.maxarmorhealth = mx;
-    self armor::setarmorhealth( mx, 1, 1 );
-    self setclientomnvar( "ui_show_armor_global", 1 );
-    self setclientomnvar( "ui_armor_current_level", 3 );
-    params = spawnstruct();
-    params.player = self;
-    params.activate = 1;
-    self callback::callback( "toggle_squad_armor", params );
-}
-
-function private rr_mq_zero_armor()
-{
-    self.maxarmorhealth = 0;
-    self armor::setarmorhealth( 0, 1, 1 );
-}
-
-function private rr_mq_plates()
-{
-    return self armor::getcurrentplatecount();
-}
-
-function private rr_mq_zero_plates()
-{
-    self armor::external_setarmorplates( 0 );
-}
-
-function private rr_mq_hud_off()
-{
-    self setclientomnvar( "ui_show_armor_global", 0 );
-    self setclientomnvar( "ui_armor_current_level", 0 );
-    params = spawnstruct();
-    params.player = self;
-    params.activate = 0;
-    self callback::callback( "toggle_squad_armor", params );
-}
-
-// =====================================================================
-// v8.3: MR PEEKS EGG - MAP WONDER WEAPON
+// v10.0: MR PEEKS EGG - MAP WONDER WEAPON
 // zm_relic_mrp_events on_item_used: an egg whose reward has
 // "map_wonder_weapon" picks from getscriptbundle( level.var_8b6bf63f61fe01f9 ),
 // keeping entries flagged ismapwonderweapon. In this mode that lookup comes
@@ -4280,7 +4181,7 @@ function private rr_egg_used( params )
 }
 
 // =====================================================================
-// v6.7: WRESTLING BELT  (weapon wall-buys randomize each round)
+// v10.0: WRESTLING BELT  (weapon wall-buys randomize each round)
 // The stock relic (zombie_mode_modifiers on_round_end_randomize_wallbuy)
 // skips every wall whose wallbuy_scriptable.disable_upgrade is set, and
 // Cursed Reimagined sets it on every weapon wall for its Green lock, so
@@ -4372,7 +4273,7 @@ function private rr_wb_randomize()
 }
 
 // =====================================================================
-// v6.4: PER-WEAPON DAMAGE CALLBACKS (Cursed Reimagined's classic 1911)
+// v10.0: PER-WEAPON DAMAGE CALLBACKS (Cursed Reimagined's classic 1911)
 // zombie_damage runs relic damage modifiers first and per-weapon callbacks
 // (zombie_utils::register_zombie_weapon_damage_callback) after them. A
 // callback that returns a value SETS the damage, so the Music Box and the
@@ -4468,7 +4369,7 @@ function rr_wcb_wrap( dmg_struct )
 }
 
 // =====================================================================
-// v4.0: MUSIC BOX  (wonder weapons exempt, critical kills x2 points)
+// v10.0: MUSIC BOX  (wonder weapons exempt, critical kills x2 points)
 // =====================================================================
 
 function private rr_mb_relic_on()
@@ -4496,7 +4397,7 @@ function private rr_mb_watch()
     }
 }
 
-// v5.8: wonder weapons only. weapon::iswonderweapon also let normal guns
+// v10.0: wonder weapons only. weapon::iswonderweapon also let normal guns
 // (the 1911) through, so this checks the weapon name instead: every
 // wonder weapon is named "sat_ww_..." (Ray Gun sat_ww_raygun, sat_ww_ruby_zm...).
 function private rr_mb_is_wonder( w )
@@ -4505,7 +4406,7 @@ function private rr_mb_is_wonder( w )
     {
         return false;
     }
-    // v7.8: the game's own checks (a weapon name can't be turned into text
+    // v10.0: the game's own checks (a weapon name can't be turned into text
     // in this build, so the old name test never matched anything).
     if ( weapon::iswonderweapon( w ) )
     {
@@ -4539,7 +4440,7 @@ function rr_mb_damage( dmg_struct )
     return self rr_mb_filter( dmg_struct );
 }
 
-// v5.9: the game's own critical-only check, but for every zombie AI. The
+// v10.0: the game's own critical-only check, but for every zombie AI. The
 // stock check skips anything that isn't an "agent", and normal zombies on
 // some maps are spawned as actors, so they took full body-shot damage.
 function private rr_mb_filter( dmg_struct )
@@ -4599,13 +4500,13 @@ function private rr_mb_filter( dmg_struct )
     return dmg_struct.idamage;
 }
 
-// v4.3: kill points are handed out by the game engine, not through the
+// v10.0: kill points are handed out by the game engine, not through the
 // script points hook, so instead the killer gets a bonus on top when a
 // zombie dies from a critical hit. self = the zombie that died.
 function private rr_mb_on_zombie_killed( params )
 {
     rr_d( "zombie_died" );
-    // v6.3 TEST: the Pen's mimic roll values on the first kills of each round.
+    // v10.0 TEST: the Pen's mimic roll values on the first kills of each round.
     if ( level.rr_test_print >= 1 && isdefined( rr_pen_params() ) )
     {
         r = zm_utility::get_round_number();
@@ -4644,7 +4545,7 @@ function private rr_mb_on_zombie_killed( params )
     {
         return;
     }
-    // v4.5: same path the game's own kill points use in this mode
+    // v10.0: same path the game's own kill points use in this mode
     // (zombie_mode_modifiers classic points): Double Points applies and a
     // "+100" popup shows next to the stock one.
     if ( utility::issharedfuncdefined( #"points", #"zm_give_points_override" ) )
@@ -4685,7 +4586,7 @@ function private rr_mb_debug( text )
 }
 
 // =====================================================================
-// v4.1: RELIC LIST FOR THE MENU TEXT (Lua reads dvar rr_relics)
+// v10.0: RELIC LIST FOR THE MENU TEXT (Lua reads dvar rr_relics)
 // =====================================================================
 
 function private rr_ui_on( id )
@@ -4710,6 +4611,11 @@ function private rr_ui_on( id )
         case "belt": return level.rr_wrestling_belt;
         case "mannequin": return level.rr_mannequin;
         case "arnie": return level.rr_dancing_arnie;
+        case "seed": return level.rr_seed;
+        case "fang": return level.rr_spider_fang;
+        case "gong": return level.rr_gong;
+        case "teddy": return level.rr_teddy;
+        case "stone": return level.rr_stone;
     }
     return 0;
 }
@@ -4745,7 +4651,12 @@ function private rr_ui_watch()
     rr_ui_add( "belt", #"randomize_wallbuys" );
     rr_ui_add( "mannequin", #"no_armor" );
     rr_ui_add( "arnie", #"perk_machines_give_random_perks" );
-    // v5.7: no text is built while nothing changes. Each check only makes
+    rr_ui_add( "seed", #"no_mystery_box" );
+    rr_ui_add( "fang", #"hash_36bc7ab5ef9c8d9f" );
+    rr_ui_add( "gong", #"hash_f3e8a30323baa1f4" );
+    rr_ui_add( "teddy", #"hash_d8b0d1a0c6dd54d6" );
+    rr_ui_add( "stone", #"no_self_revives" );
+    // v10.0: no text is built while nothing changes. Each check only makes
     // a number (one bit per active rework); the text is built and sent
     // only when that number changes (normally once per match).
     last = -1;
@@ -4766,7 +4677,7 @@ function private rr_ui_watch()
         }
         if ( mask != last )
         {
-            // v6.0: plain checks again (no bit operators) to build the list.
+            // v10.0: plain checks again (no bit operators) to build the list.
             text = "";
             if ( level.rr_ui_relic_list >= 1 && isdefined( level.zm_relic_modifiers ) )
             {
@@ -4787,7 +4698,7 @@ function private rr_ui_watch()
 }
 
 // =====================================================================
-// v8.4: DANCING ARNIE - HARD ARMOR (replaces random perks)
+// v10.0: DANCING ARNIE - HARD ARMOR (replaces random perks)
 // =====================================================================
 // Stock (zm_relic_perk_machines_give_random_perks.gsc -> zombie_mode_
 // modifiers set_perk_machines_give_random_perks()): the relic sets
@@ -4800,7 +4711,28 @@ function private rr_ui_watch()
 // level.rr_arnie_hard_armor tells Cursed Reimagined to use hard armor.
 function private rr_arnie_relic_on()
 {
-    return isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"perk_machines_give_random_perks" ] );
+    if ( isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"perk_machines_give_random_perks" ] ) )
+    {
+        return true;
+    }
+    // v10.0: relic challenge fights switch every relic off for the fight
+    // (zm_relics::deactivate_all_relics only clears zm_relic_modifiers;
+    // the picked relic stays in level.active_relics). Hard armor stays on.
+    if ( isdefined( level.active_relics ) )
+    {
+        if ( !isdefined( level.rr_arnie_relic_hash ) )
+        {
+            level.rr_arnie_relic_hash = getxhashasset( "relic:sat_zm_locust_gamma_cr" );
+        }
+        foreach ( r in level.active_relics )
+        {
+            if ( r === level.rr_arnie_relic_hash )
+            {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 function private rr_arnie_watch()
@@ -4830,11 +4762,11 @@ function private rr_loaded_message( params )
         return;
     }
     self.rr_loaded_shown = 1;
-    self iprintlnbold( "^5Relic Rebalance v8.3 ^7loaded" );
+    self iprintlnbold( "^5Relic Rebalance v10.0 ^7loaded" );
 }
 
 // =====================================================================
-// v5.0: CRASH DIAGNOSTICS
+// v10.0: CRASH DIAGNOSTICS
 // Every hooked part calls rr_d( name ) when it runs. Once a second a
 // summary goes into dvar rr_diag (the Lua file shows it in a match):
 // time, round, last part that ran, how often each part ran in the last
@@ -4905,10 +4837,10 @@ function rr_ev( text )
         level.rr_events = [ level.rr_events[ 1 ], level.rr_events[ 2 ], level.rr_events[ 3 ] ];
     }
     level.rr_events[ level.rr_events.size ] = entry;
-    rr_diag_write();   // v5.2: show it right away (a freeze can stop the 1 s update)
+    rr_diag_write();   // v10.0: show it right away (a freeze can stop the 1 s update)
 }
 
-// v5.2: writes the 4 status lines from the last second plus the events now.
+// v10.0: writes the 4 status lines from the last second plus the events now.
 function rr_diag_write()
 {
     line5 = "events: ";
@@ -4923,7 +4855,7 @@ function rr_diag_write()
     setdvar( "rr_diag", head + "|" + rr_diag_cut( line5, 300 ) );
 }
 
-// v5.4: entity count (total, and the 3 kinds that grew most since the
+// v10.0: entity count (total, and the 3 kinds that grew most since the
 // first count) - an entity leak runs the game out of entities and crashes it.
 function private rr_diag_ents()
 {
@@ -5031,4 +4963,1588 @@ function private rr_diag_watch()
         level.rr_diag_head = rr_diag_cut( line1, 200 ) + "|" + rr_diag_cut( line2, 240 ) + "|" + rr_diag_cut( line3, 240 ) + "|" + rr_diag_cut( line4, 240 );
         rr_diag_write();
     }
+}
+
+// =====================================================================
+// v10.0: SEED / SPIDER FANG / GONG
+// =====================================================================
+
+function private rr_relic_on( modifier )
+{
+    return isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ modifier ] );
+}
+
+// ---- Seed: box stays on, N buys per player ----
+// The relic's own on/off functions are replaced, so the stock "no box"
+// code never runs (nothing to undo, no polling).
+function private rr_seed_hook()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_seed < 1 )
+    {
+        return;
+    }
+    while ( !utility::issharedfuncdefined( #"no_mystery_box", #"hash_3802c55cdf341a6b" ) )
+    {
+        waitframe();
+    }
+    utility::registersharedfunc( #"no_mystery_box", #"hash_3802c55cdf341a6b", &rr_seed_on );
+    utility::registersharedfunc( #"no_mystery_box", #"hash_eb4ac69bf458f466", &rr_seed_off );
+    level thread rr_seed_watch();
+}
+
+function private rr_seed_on()
+{
+    if ( istrue( level.rr_seed_wrapping ) )
+    {
+        return;
+    }
+    level.rr_seed_wrapping = 1;
+    rr_ev( "Seed: box limited to " + level.rr_seed_buys + " buys per player" );
+    level thread rr_seed_wrap_boxes();
+}
+
+function private rr_seed_off()
+{
+    level.rr_seed_wrapping = 0;
+    level notify( #"rr_seed_off" );
+}
+
+// v10.0: the relic is turned on at host connect and can beat the swap in
+// rr_seed_hook. The stock on-function then waits for "magicbox_ready" and
+// runs zombie_mode_modifiers set_no_mystery_box(): every box is taken away
+// and its callbacks take the box away again each time it moves or a Fire
+// Sale ends (no box at all). While the relic is on, this checks once a
+// second: if that stock flag is set, the stock disable_no_mystery_box()
+// shows the current box again and removes those callbacks; the per-player
+// buy limit is made sure to be running.
+function private rr_seed_watch()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        wait 1;
+        if ( !rr_relic_on( #"no_mystery_box" ) || !isdefined( level.zm_mode_modifiers ) )
+        {
+            continue;
+        }
+        if ( !istrue( level.rr_seed_wrapping ) )
+        {
+            rr_seed_on();
+        }
+        if ( istrue( level.zm_mode_modifiers.var_7d3d84e96a1a43b5 ) )
+        {
+            rr_ev( "Seed: stock no-box effect undone" );
+            level thread utility::callsharedfunc( #"zm_mode_modifiers", #"disable_no_mystery_box" );
+            wait 2;   // disable_no_mystery_box waits a frame per box
+        }
+    }
+}
+
+// v10.0: buys are counted; once a player has used his buys, every Mystery
+// Box stops offering itself to him (no prompt, Use does nothing). Weapons
+// from the box are a separate interact, so they can always be picked up.
+// Box interacts are created lazily (box moves, fire sale): re-checked each
+// second while the relic is on; wrapping is done once per interact.
+function private rr_seed_wrap_boxes()
+{
+    level endon( #"game_ended" );
+    level endon( #"rr_seed_off" );
+    while ( true )
+    {
+        if ( isdefined( level.a_s_magicboxes ) )
+        {
+            foreach ( s in level.a_s_magicboxes )
+            {
+                it = isdefined( s ) && isdefined( s.mdl_magicbox ) ? s.mdl_magicbox.interact : undefined;
+                if ( !isdefined( it ) || istrue( it.rr_seed_wrapped ) || !isdefined( it.interact_use_callbacks ) )
+                {
+                    continue;
+                }
+                it.rr_seed_wrapped = 1;
+                it.rr_seed_orig_uses = it.interact_use_callbacks;
+                it.rr_seed_orig_hint = it.interact_hint_callback;
+                it.interact_use_callbacks = [ &rr_seed_box_use ];
+                it.interact_hint_callback = &rr_seed_box_hint;
+            }
+        }
+        wait 1;
+    }
+}
+
+// self = box interact.
+function private rr_seed_box_use( player )
+{
+    if ( isdefined( player ) && istrue( player.rr_seed_locked ) )
+    {
+        return;
+    }
+    foreach ( cb in self.rr_seed_orig_uses )
+    {
+        if ( isfunction( cb ) )
+        {
+            self thread [[ cb ]]( player );
+        }
+    }
+}
+
+function private rr_seed_box_hint( usable, player )
+{
+    if ( isdefined( player ) && istrue( player.rr_seed_locked ) )
+    {
+        return { #string:&"", #type:"HINT_NOICON" };
+    }
+    it = usable;
+    if ( isdefined( usable ) && isdefined( usable.interact ) )
+    {
+        it = usable.interact;
+    }
+    if ( isdefined( it ) && isfunction( it.rr_seed_orig_hint ) )
+    {
+        return [[ it.rr_seed_orig_hint ]]( usable, player );
+    }
+    return undefined;
+}
+
+function private rr_seed_box_used( params )
+{
+    if ( level.rr_seed < 1 || !rr_relic_on( #"no_mystery_box" ) )
+    {
+        return;
+    }
+    if ( !isdefined( params ) || !isdefined( params.player ) )
+    {
+        return;
+    }
+    player = params.player;
+    player.rr_seed_count = ( player.rr_seed_count ?? 0 ) + 1;
+    rr_ev( "Seed: box buy " + player.rr_seed_count + "/" + level.rr_seed_buys );
+    if ( player.rr_seed_count >= level.rr_seed_buys )
+    {
+        player.rr_seed_locked = 1;   // no more buys; pickups still work
+    }
+}
+
+// ---- Spider Fang: stock perk prices, no Wunderfizz ----
+// The relic's own on/off functions are replaced, so the stock perk price
+// rule never runs. Wunderfizz machines are switched off when the relic
+// turns on, and any that spawn later are switched off as they spawn
+// (wrapped think_choice, which every Wunderfizz runs once at spawn).
+function private rr_fang_hook()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_spider_fang < 1 )
+    {
+        return;
+    }
+    while ( !utility::issharedfuncdefined( #"hash_36bc7ab5ef9c8d9f", #"hash_3802c55cdf341a6b" ) )
+    {
+        waitframe();
+    }
+    utility::registersharedfunc( #"hash_36bc7ab5ef9c8d9f", #"hash_3802c55cdf341a6b", &rr_fang_on );
+    utility::registersharedfunc( #"hash_36bc7ab5ef9c8d9f", #"hash_eb4ac69bf458f466", &rr_fang_off );
+}
+
+function private rr_fang_on()
+{
+    rr_ev( "Spider Fang: Wunderfizz disabled" );
+    if ( isdefined( level.perk_machine_func ) && !( level.perk_machine_func[ "think_choice" ] === &rr_fang_think ) )
+    {
+        level.rr_fang_orig_think = level.perk_machine_func[ "think_choice" ];
+        level.perk_machine_func[ "think_choice" ] = &rr_fang_think;
+    }
+    if ( isdefined( level.a_s_perk_machines ) )
+    {
+        foreach ( s in level.a_s_perk_machines )
+        {
+            if ( isdefined( s ) && istrue( s.is_wunderfizz ) && isdefined( s.mdl_perk_machine ) )
+            {
+                rr_fang_block( s.mdl_perk_machine.interact );
+            }
+        }
+    }
+}
+
+function private rr_fang_off()
+{
+    if ( isdefined( level.perk_machine_func ) && ( level.perk_machine_func[ "think_choice" ] === &rr_fang_think ) )
+    {
+        level.perk_machine_func[ "think_choice" ] = level.rr_fang_orig_think;
+    }
+}
+
+// self = Wunderfizz model.
+function private rr_fang_think( interact )
+{
+    rr_fang_block( interact );
+    if ( isdefined( level.rr_fang_orig_think ) )
+    {
+        self [[ level.rr_fang_orig_think ]]( interact );
+    }
+}
+
+function private rr_fang_block( it )
+{
+    if ( !isdefined( it ) )
+    {
+        return;
+    }
+    it.interact_hint_callback = &rr_fang_no_hint;
+    it.interact_use_callbacks = [ &rr_fang_no_use ];
+}
+
+function private rr_fang_no_hint( usable, player )
+{
+    // Same "no prompt" hint the stock machine uses (undefined falls back
+    // to the default button prompt).
+    return { #string:&"", #type:"HINT_NOICON" };
+}
+
+function private rr_fang_no_use( player )
+{
+}
+
+// ---- Gong: No Field Upgrade ----
+// The relic's own on/off functions are replaced, so the stock "starts
+// charged / only Full Power" effect never runs. Instead each player's Field
+// Upgrade is removed with the game's own call (supers_mp::givesuper "none",
+// used the same way by the stock Survival loadout code). The loadout gives
+// it back on every spawn, so it is removed again after each spawn.
+function private rr_gong_hook()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_gong < 1 )
+    {
+        return;
+    }
+    while ( !utility::issharedfuncdefined( #"hash_f3e8a30323baa1f4", #"hash_3802c55cdf341a6b" ) )
+    {
+        waitframe();
+    }
+    utility::registersharedfunc( #"hash_f3e8a30323baa1f4", #"hash_3802c55cdf341a6b", &rr_gong_on );
+    utility::registersharedfunc( #"hash_f3e8a30323baa1f4", #"hash_eb4ac69bf458f466", &rr_gong_off );
+    level callback::add( #"player_spawned", &rr_gong_spawned );
+    // v10.0: supers_mp::givesuper() fires "equipped_super" every time a Field
+    // Upgrade is handed out (spawn, loadout, later re-gives): removed again.
+    level callback::add( "equipped_super", &rr_gong_equipped );
+    level thread rr_gong_full_power_watch();
+    level thread rr_gong_first_check();
+}
+
+// Backup if the relic was applied before the swap above: one-shot wait
+// (max 10 min) for the relic to show up in the relic list, then stops.
+function private rr_gong_first_check()
+{
+    level endon( #"game_ended" );
+    for ( i = 0; i < 1200 && !rr_gong_relic_on(); i++ )
+    {
+        wait 0.5;
+    }
+    if ( rr_gong_relic_on() )
+    {
+        rr_gong_on();
+    }
+}
+
+function private rr_gong_relic_on()
+{
+    return level.rr_gong >= 1 && isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"hash_f3e8a30323baa1f4" ] );
+}
+
+function private rr_gong_on()
+{
+    rr_ev( "Gong: Field Upgrades removed" );
+    // v10.0: the relic is turned on at host connect and can beat the swap in
+    // rr_gong_hook, so the stock effect (Full Power on every spawn + no
+    // charging) may already be running. Undo it with the stock off-function
+    // (zombie_mode_modifiers function_72789ed1f1c172de); harmless otherwise.
+    if ( utility::callsharedfunc( #"zm_mode_modifiers", #"hash_d0e6560a86f1d651" ) )
+    {
+        utility::callsharedfunc( #"zm_mode_modifiers", #"hash_a6783edcfb547925" );
+    }
+    if ( isdefined( level.players ) )
+    {
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) )
+            {
+                p thread rr_gong_strip( 0 );
+            }
+        }
+    }
+}
+
+function private rr_gong_off()
+{
+    if ( isdefined( level.players ) )
+    {
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) )
+            {
+                p val::reset( "rr_gong", "allow_give_super_point" );
+            }
+        }
+    }
+}
+
+function private rr_gong_spawned( params )
+{
+    if ( isplayer( self ) && rr_gong_relic_on() )
+    {
+        self thread rr_gong_strip( 0 );   // v10.0: right away, then keeps checking 15 s
+    }
+}
+
+// v10.0: a Field Upgrade was just given (params.player = self).
+function private rr_gong_equipped( params )
+{
+    player = isdefined( params ) && isplayer( params.player ) ? params.player : self;
+    if ( isplayer( player ) && rr_gong_relic_on() )
+    {
+        player thread rr_gong_remove_now();
+    }
+}
+
+// self = player. One frame later (givesuper() finishes its own setup after
+// the callback), the Field Upgrade is removed. givesuper() writes the HUD
+// ref one frame after a give (waitsetsuperref), so "none" is written again
+// after that: empty slot and widget.
+function private rr_gong_remove_now()
+{
+    self endon( #"disconnect" );
+    self notify( #"rr_gong_remove_now" );
+    self endon( #"rr_gong_remove_now" );
+    waitframe();
+    if ( !rr_gong_relic_on() )
+    {
+        return;
+    }
+    self val::set( "rr_gong", "allow_give_super_point", 0 );
+    if ( isdefined( self.super ) && isdefined( self.super.staticdata ) && !istrue( self.super.isinuse ) )
+    {
+        self supers_mp::givesuper( "none", undefined, 0 );
+        rr_ev( "Gong: Field Upgrade removed (equipped)" );
+    }
+    waitframe();
+    waitframe();
+    if ( rr_gong_relic_on() && !isdefined( self.super ) )
+    {
+        self supers_mp::givesuper( "none", undefined, 0 );   // HUD only: slot already empty
+    }
+}
+
+// v10.0: Full Power gives no charge while Gong is on. full_power.gsc gives
+// every player the points (skipping the "no charge" block) and then sends
+// this level notify; the charge is set back to 0 right after.
+function private rr_gong_full_power_watch()
+{
+    level endon( #"game_ended" );
+    while ( true )
+    {
+        level waittill( #"hash_1254b8d07b365821" );
+        if ( !rr_gong_relic_on() || !isdefined( level.players ) )
+        {
+            continue;
+        }
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) && isalive( p ) && isdefined( p.super ) && isdefined( p.super.staticdata ) && !istrue( p.super.isinuse ) )
+            {
+                p supers_mp::setsuperbasepoints( 0 );
+            }
+        }
+        rr_ev( "Gong: Full Power charge removed" );
+    }
+}
+
+// self = player.
+function private rr_gong_strip( delay )
+{
+    self endon( #"disconnect" );
+    if ( delay > 0 )
+    {
+        wait delay;
+    }
+    if ( !rr_gong_relic_on() )
+    {
+        return;
+    }
+    self val::set( "rr_gong", "allow_give_super_point", 0 );
+    // v10.0: the game can hand the Field Upgrade out later than 1.5 s after
+    // spawn (or again), so keep removing it for 15 s after spawn, then stop.
+    for ( i = 0; i < 30; i++ )
+    {
+        if ( !rr_gong_relic_on() )
+        {
+            return;
+        }
+        if ( isdefined( self.super ) && isdefined( self.super.staticdata ) )
+        {
+            if ( istrue( self.super.isinuse ) )
+            {
+                i--;   // v10.0: in use right now: wait, remove it once it ends
+            }
+            else
+            {
+                self supers_mp::givesuper( "none", undefined, 0 );
+                rr_ev( "Gong: Field Upgrade removed" );
+            }
+        }
+        wait 0.5;
+    }
+}
+
+// ---- Mannequin Turret: no TEDD tasks, nothing else ----
+// The relic's own on/off functions are replaced, so the stock no-armor
+// effect never runs. TEDD only runs while level val "task_logic_activate"
+// is on; its own watcher hides the idle task as soon as it turns off.
+function private rr_mq_hook()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_mannequin < 1 )
+    {
+        return;
+    }
+    while ( !utility::issharedfuncdefined( #"no_armor", #"hash_3802c55cdf341a6b" ) )
+    {
+        waitframe();
+    }
+    utility::registersharedfunc( #"no_armor", #"hash_3802c55cdf341a6b", &rr_mq_on );
+    utility::registersharedfunc( #"no_armor", #"hash_eb4ac69bf458f466", &rr_mq_off );
+}
+
+function private rr_mq_on()
+{
+    level val::set( "rr_mannequin_tedd", "task_logic_activate", 0 );
+    rr_ev( "Mannequin Turret: TEDD tasks disabled" );
+}
+
+function private rr_mq_off()
+{
+    level val::reset( "rr_mannequin_tedd", "task_logic_activate" );
+}
+
+// ---- Teddy Bear: shorter round start delay, normal round-end music ----
+// Stock (zombie_mode_modifiers function_add23b128d832ec4): cuts the delay
+// between rounds by 75% AND sets level.zm_mode_modifiers.
+// var_12d1573e5e613c31, which zm_music reads at every round end to play the
+// short "relic_round_end_fast" music instead of the normal round-end music.
+// Rampage Inducer shortens the delay without that flag, so its music plays
+// normally. Here the relic's own on-function is replaced: the stock delay
+// change runs, then the music flag is cleared.
+function private rr_teddy_hook()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_teddy < 1 )
+    {
+        return;
+    }
+    while ( !utility::issharedfuncdefined( #"hash_d8b0d1a0c6dd54d6", #"hash_3802c55cdf341a6b" ) )
+    {
+        waitframe();
+    }
+    utility::registersharedfunc( #"hash_d8b0d1a0c6dd54d6", #"hash_3802c55cdf341a6b", &rr_teddy_on );
+    // v10.0: the relic can switch on before this hook is in place (the stock
+    // on-function already ran). Clear the short-music flag in that case.
+    for ( i = 0; i < 1200; i++ )
+    {
+        if ( isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"hash_d8b0d1a0c6dd54d6" ] ) && isdefined( level.zm_mode_modifiers ) )
+        {
+            if ( istrue( level.zm_mode_modifiers.var_12d1573e5e613c31 ) )
+            {
+                level.zm_mode_modifiers.var_12d1573e5e613c31 = 0;
+                rr_ev( "Teddy Bear: normal music (late hook)" );
+            }
+            return;
+        }
+        wait 0.5;
+    }
+}
+
+function private rr_teddy_on()
+{
+    if ( !utility::callsharedfunc( #"zm_mode_modifiers", #"hash_d0e6560a86f1d651" ) )
+    {
+        return;
+    }
+    perc = undefined;
+    if ( isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"hash_d8b0d1a0c6dd54d6" ] ) )
+    {
+        perc = level.zm_relic_modifiers[ #"hash_d8b0d1a0c6dd54d6" ].var_11f4dca635b1fc55;
+    }
+    level utility::callsharedfunc( #"zm_mode_modifiers", #"hash_16b8fb81542b725d", perc );
+    if ( isdefined( level.zm_mode_modifiers ) )
+    {
+        level.zm_mode_modifiers.var_12d1573e5e613c31 = 0;   // normal round-end music
+    }
+    rr_ev( "Teddy Bear: short round delay, normal music" );
+}
+
+// v10.0: right before every round end with Teddy Bear on, the short-music
+// flag is cleared, so zm_music plays the base game music (full "round_end"
+// up to round 10, "round_end_short" after, same as without the relic).
+function private rr_teddy_round_end( params )
+{
+    if ( level.rr_teddy < 1 || !isdefined( level.zm_mode_modifiers ) )
+    {
+        return;
+    }
+    if ( isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"hash_d8b0d1a0c6dd54d6" ] ) )
+    {
+        level.zm_mode_modifiers.var_12d1573e5e613c31 = 0;
+        // v10.0: stock delay between rounds is 15 s; Teddy Bear makes it 3 s,
+        // so the next round's start music (zm_music round_start_music, about
+        // 4 s after the round ends) cut the base round-end music off after a
+        // few seconds: it still sounded short. The next round-start music is
+        // skipped once (musicbank_utility skips events listed in
+        // disabled_events), so the base round-end music plays in full.
+        // (Not after a special round: zm_music plays no round-end music then.)
+        if ( !istrue( level.sndmusicspecialround ) && isdefined( level.musicbankglobalparams ) && isdefined( level.musicbankglobalparams.disabled_events ) )
+        {
+            rr_teddy_music_event( #"round_start", 1 );
+            rr_teddy_music_event( #"round_start_short", 1 );
+            level.rr_teddy_music_held = 1;
+        }
+    }
+}
+
+// v10.0: one frame after the round-start music was asked for (and skipped),
+// the round-start events are allowed again.
+function private rr_teddy_round_music_start( params )
+{
+    if ( !istrue( level.rr_teddy_music_held ) )
+    {
+        return;
+    }
+    waitframe();
+    level.rr_teddy_music_held = 0;
+    rr_teddy_music_event( #"round_start", 0 );
+    rr_teddy_music_event( #"round_start_short", 0 );
+}
+
+// Same as musicbank_utility disablemusicbankeventid / enablemusicbankeventid
+// (no #using musicbank_utility needed).
+function private rr_teddy_music_event( eventid, disable )
+{
+    if ( !isdefined( level.musicbankglobalparams ) || !isdefined( level.musicbankglobalparams.disabled_events ) )
+    {
+        return;
+    }
+    list = level.musicbankglobalparams.disabled_events;
+    if ( disable )
+    {
+        foreach ( e in list )
+        {
+            if ( e === eventid )
+            {
+                return;
+            }
+        }
+        list[ list.size ] = eventid;
+        level.musicbankglobalparams.disabled_events = list;
+        return;
+    }
+    kept = [];
+    foreach ( e in list )
+    {
+        if ( !( e === eventid ) )
+        {
+            kept[ kept.size ] = e;
+        }
+    }
+    level.musicbankglobalparams.disabled_events = kept;
+}
+
+// =====================================================================
+// v10.0 FOCUSING STONE (REWORKED) - CLASSIC QUICK REVIVE
+// =====================================================================
+// Stock relic (kept): no self revives at all (drops, T.E.D.D. rewards and
+// the crafting table; counts set to 0 on spawn).
+// Rework (level.rr_stone = 1), while the relic is on:
+//  - Dying Wish and Last Chance (Equivalent Exchange) never trigger (their
+//    per-match use counts are held at the max; restored if the relic is off).
+//  - Buying Quick Revive gives one self revive (none at the start). Going
+//    down uses it by itself after level.rr_stone_qr_delay s and Quick
+//    Revive is taken, like classic zombies:
+//      solo: level.rr_stone_qr_revives (3) per match, +1 with the
+//            Emergency Medkit augment;
+//      coop: only with the Emergency Medkit augment, once per match.
+//    After that Quick Revive can still be bought for its other effects.
+//  - Self revive kits never spawn and can't be crafted.
+//  - Solo: the Quick Revive machine works without the power.
+//  - Quick Revive costs 500 solo / 1500 coop (also without the relic, see
+//    zm_classic_perks_2500.gsc).
+// DEBUG: level.rr_stone_debug = 1 prints every revive event ("[Revive]").
+
+function rr_stone_debug( text )
+{
+    if ( !istrue( level.rr_stone_debug ) )
+    {
+        return;
+    }
+    // v10.0: also saved to kronos/revivelog/revive.json (newest line last).
+    level.rr_stone_log_n = ( level.rr_stone_log_n ?? 0 ) + 1;
+    n = level.rr_stone_log_n;
+    nengine_store_set( "revivelog", ( n < 10 ? "00" : ( n < 100 ? "0" : "" ) ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "revivelog", "revive" );
+    if ( istrue( level.rr_stone_debug_screen ) && isdefined( level.players ) )
+    {
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) )
+            {
+                p iprintln( "^5[Revive] ^7" + text );
+            }
+        }
+    }
+}
+
+function private rr_stone_on()
+{
+    return level.rr_stone >= 1 && rr_relic_on( #"no_self_revives" );
+}
+
+function private rr_stone_solo()
+{
+    return isdefined( level.players ) && level.players.size == 1;
+}
+
+function private rr_stone_has_qr()
+{
+    return istrue( self utility::callsharedfunc( #"zombie_perks", #"has_zombie_perk", "specialty_quickrevive" ) );
+}
+
+function private rr_stone_has_emk()
+{
+    return istrue( self utility::callsharedfunc( #"zombie", #"hash_3930894d8d2f0ee6", "specialty_quickrevive", #"quick_revive_emergency_medical_kit" ) );
+}
+
+// How many Quick Revive revives this player gets in this match.
+function private rr_stone_max()
+{
+    emk = self rr_stone_has_emk();
+    if ( rr_stone_solo() )
+    {
+        return level.rr_stone_qr_revives + ( emk ? 1 : 0 );
+    }
+    return emk ? 1 : 0;
+}
+
+function private rr_stone_can_qr()
+{
+    return self rr_stone_has_qr() && ( self.rr_stone_qr_used ?? 0 ) < self rr_stone_max();
+}
+
+function private rr_stone_watch()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_stone < 1 )
+    {
+        return;
+    }
+    hooked = 0;
+    stone_was_on = 0;
+    while ( true )
+    {
+        stone_on = ( rr_stone_on() ? 1 : 0 );
+        if ( stone_on && !hooked )
+        {
+            level callback::add( #"player_laststand", &rr_stone_down );
+            level callback::add( #"player_laststand_revived", &rr_stone_log_revived );
+            level thread rr_stone_log_game_end();
+            level callback::add( #"hash_bf2f3d5470c22e57", &rr_stone_keep_alive );
+            level callback::add( #"item_spawn_allowed", &rr_stone_item_spawn );
+            hooked = 1;
+        }
+        if ( stone_on != stone_was_on )
+        {
+            rr_stone_debug( "Focusing Stone " + ( stone_on ? "ON" : "OFF" ) + ( rr_stone_solo() ? " (solo)" : " (coop)" ) );
+            stone_was_on = stone_on;
+        }
+        if ( isdefined( level.players ) )
+        {
+            foreach ( p in level.players )
+            {
+                if ( isdefined( p ) )
+                {
+                    p rr_stone_block_augments( stone_on );
+                    p rr_stone_token( stone_on );
+                }
+            }
+        }
+        // v10.0: our own "anyone still alive?" check (the stock one ended the
+        // match while a Quick Revive was on the way). Only when no map /
+        // exfil / boss fight check is set.
+        if ( stone_on && !isdefined( level.func_zm_laststand_alive_check ) )
+        {
+            level.func_zm_laststand_alive_check = &rr_stone_alive_check;
+            rr_stone_debug( "Game over check: Quick Revive version on" );
+        }
+        else if ( !stone_on && level.func_zm_laststand_alive_check === &rr_stone_alive_check )
+        {
+            level.func_zm_laststand_alive_check = undefined;
+        }
+        if ( stone_on )
+        {
+            // Show the self revive slot (stock relic hides it). The same
+            // switch shows Self-Revive in the crafting table, so it's off
+            // while anyone is at a crafting table (crafting it is refused by
+            // the stock relic anyway).
+            show = rr_rocket_near_crafting() ? 0 : 1;
+            if ( !( level.rr_stone_ui_show === show ) )
+            {
+                level.rr_stone_ui_show = show;
+                setomnvar( "ui_show_self_revive", show );
+            }
+        }
+        else
+        {
+            level.rr_stone_ui_show = undefined;
+        }
+        // Quick Revive price: 500 solo / 1500 co-op (with or without the relic).
+        if ( isdefined( level.zm_classic_perk_prices ) )
+        {
+            price = rr_stone_solo() ? 500 : 1500;
+            if ( !( level.zm_classic_perk_prices[ "specialty_quickrevive" ] === price ) )
+            {
+                level.zm_classic_perk_prices[ "specialty_quickrevive" ] = price;
+                rr_stone_debug( "Quick Revive price " + price );
+            }
+        }
+        wait 0.5;
+    }
+}
+
+// Dying Wish (var_6f9595e5de90c2aa < 3) and Last Chance
+// (numlastchancerevives < 3) only trigger below 3 uses: hold both at 3.
+function private rr_stone_block_augments( stone_on )
+{
+    if ( stone_on )
+    {
+        if ( !istrue( self.rr_stone_aug_blocked ) )
+        {
+            self.rr_stone_saved_dw = self.var_6f9595e5de90c2aa ?? 0;
+            self.rr_stone_saved_lc = self.numlastchancerevives ?? 0;
+            self.rr_stone_aug_blocked = 1;
+            rr_stone_debug( self.name + ": Dying Wish / Last Chance blocked" );
+        }
+        self.var_6f9595e5de90c2aa = 3;
+        self.numlastchancerevives = 3;
+    }
+    else if ( istrue( self.rr_stone_aug_blocked ) )
+    {
+        self.var_6f9595e5de90c2aa = self.rr_stone_saved_dw;
+        self.numlastchancerevives = self.rr_stone_saved_lc;
+        self.rr_stone_aug_blocked = 0;
+        rr_stone_debug( self.name + ": Dying Wish / Last Chance back" );
+    }
+}
+
+// Solo: Quick Revive machines work without the power.
+// v10.0: runs in its own thread (rr_stone_power_watch) so a problem here
+// can never stop the self revive code, and only uses safe state reads
+// (utility::scriptable_getpartstate checks the object is scriptable first).
+// The stock "start on" list gets Quick Revive and the machine's think thread
+// is restarted: it powers the machine on and never turns it off again (like
+// Scarab / Locust).
+function private rr_stone_power_watch()
+{
+    level endon( #"game_ended" );
+    if ( level.rr_stone < 1 )
+    {
+        return;
+    }
+    while ( true )
+    {
+        // v10.0: also with the Cursed Reimagined revive system (no relic).
+        if ( ( rr_stone_on() || rr_crr_on() ) && rr_stone_solo() )
+        {
+            rr_stone_qr_power();
+        }
+        wait 1;
+    }
+}
+
+// v10.0: Quick Revive machines from every list the game keeps (same
+// sources as the classic zombies mod): level.a_s_perk_machines,
+// level.var_2ad433898c7f6057 and level.interacts (script_notify key).
+function private rr_stone_qr_machines()
+{
+    list = [];
+    if ( isarray( level.a_s_perk_machines ) )
+    {
+        foreach ( m in level.a_s_perk_machines )
+        {
+            s = rr_stone_qr_struct( m );
+            if ( isdefined( s ) && !arraycontains( list, s ) )
+            {
+                list[ list.size ] = s;
+            }
+        }
+    }
+    if ( isarray( level.var_2ad433898c7f6057 ) )
+    {
+        foreach ( m in level.var_2ad433898c7f6057 )
+        {
+            s = rr_stone_qr_struct( m );
+            if ( isdefined( s ) && !arraycontains( list, s ) )
+            {
+                list[ list.size ] = s;
+            }
+        }
+    }
+    if ( isarray( level.interacts ) )
+    {
+        foreach ( m in level.interacts )
+        {
+            s = rr_stone_qr_struct( m );
+            if ( isdefined( s ) && !arraycontains( list, s ) )
+            {
+                list[ list.size ] = s;
+            }
+        }
+    }
+    return list;
+}
+
+// The machine struct (the one with mdl_perk_machine) for a list entry, if
+// it is a Quick Revive machine.
+// v10.0: true if a machine key (string, "talent_" name or hash) is Quick Revive.
+function private rr_stone_is_qr_key( k )
+{
+    if ( !isdefined( k ) )
+    {
+        return false;
+    }
+    if ( isstring( k ) )
+    {
+        kl = tolower( k );
+        return issubstr( kl, "quickrevive" ) || issubstr( kl, "quick_revive" );
+    }
+    return k == #"specialty_quickrevive" || k == #"talent_quickrevive" || k == #"talent_quick_revive";
+}
+
+function private rr_stone_qr_struct( m )
+{
+    if ( !isdefined( m ) )
+    {
+        return undefined;
+    }
+    s = m;
+    if ( isdefined( m.s_perk_machine ) )
+    {
+        s = m.s_perk_machine;
+    }
+    it = undefined;
+    if ( isdefined( s.mdl_perk_machine ) )
+    {
+        it = s.mdl_perk_machine.interact;
+    }
+    is_qr = rr_stone_is_qr_key( m.script_notify ) || rr_stone_is_qr_key( m.script_noteworthy ) || rr_stone_is_qr_key( s.script_noteworthy ) || rr_stone_is_qr_key( s.str_scriptable ) || rr_stone_is_qr_key( m.zm_cp_perk );
+    if ( !is_qr && isdefined( it ) )
+    {
+        is_qr = rr_stone_is_qr_key( it.script_notify ) || rr_stone_is_qr_key( it.zm_cp_perk );
+    }
+    if ( !is_qr )
+    {
+        return undefined;
+    }
+    if ( isdefined( s.mdl_perk_machine ) )
+    {
+        return s;
+    }
+    if ( !isdefined( m.rr_stone_s ) )
+    {
+        m.rr_stone_s = { #mdl_perk_machine:m };
+    }
+    return m.rr_stone_s;
+}
+
+// v10.0 debug: the raw names of the first perk machines, once.
+function private rr_stone_log_machine_keys()
+{
+    if ( istrue( level.rr_stone_keys_logged ) || !isarray( level.a_s_perk_machines ) || level.a_s_perk_machines.size < 1 )
+    {
+        return;
+    }
+    level.rr_stone_keys_logged = 1;
+    i = 0;
+    foreach ( m in level.a_s_perk_machines )
+    {
+        i++;
+        if ( i > 16 || !isdefined( m ) )
+        {
+            continue;
+        }
+        it = undefined;
+        if ( isdefined( m.mdl_perk_machine ) )
+        {
+            it = m.mdl_perk_machine.interact;
+        }
+        rr_stone_debug( "Machine " + i + ": noteworthy " + ( m.script_noteworthy ?? "-" ) + ", scriptable " + ( m.str_scriptable ?? "-" ) + ", notify " + ( isdefined( it ) ? ( it.script_notify ?? "-" ) : "no interact" ) + ", cp " + ( isdefined( it ) ? ( it.zm_cp_perk ?? "-" ) : "-" ) );
+    }
+}
+
+function private rr_stone_qr_power()
+{
+    level thread rr_stone_log_machine_keys();   // own thread: a bad name cannot stop the power code
+    found = 0;
+    foreach ( s in rr_stone_qr_machines() )
+    {
+        found++;
+        mdl = s.mdl_perk_machine;
+        if ( !isdefined( mdl ) )
+        {
+            continue;
+        }
+        key = s.script_noteworthy ?? "specialty_quickrevive";
+        if ( !isdefined( level.var_1d3d915cc555bf38 ) )
+        {
+            level.var_1d3d915cc555bf38 = [];
+        }
+        level.var_1d3d915cc555bf38[ key ] = 1;
+        if ( !istrue( s.rr_stone_power_logged ) )
+        {
+            s.rr_stone_power_logged = 1;
+            sc = ( isent( mdl ) && mdl isscriptable() ) || ( !isent( mdl ) && mdl isscriptableinstance() );
+            st = "?";
+            if ( sc && mdl getscriptablehaspart( "base" ) )
+            {
+                st = "" + mdl getscriptablepartstate( "base", 1 );
+            }
+            rr_stone_debug( "QR machine " + found + ": key " + ( isstring( key ) ? key : "(hash)" ) + ", ent " + isent( mdl ) + ", scriptable " + sc + ", base " + st + ", interact " + isdefined( mdl.interact ) );
+        }
+        if ( mdl utility::scriptable_getpartstate( "base", "power_activate" ) || mdl utility::scriptable_getpartstate( "base", "power_on" ) )
+        {
+            if ( !istrue( s.rr_stone_power_ok ) )
+            {
+                s.rr_stone_power_ok = 1;
+                rr_stone_debug( "Quick Revive machine is powered" );
+            }
+            continue;
+        }
+        s.rr_stone_power_ok = 0;
+        if ( isdefined( s.rr_stone_power_time ) && gettime() - s.rr_stone_power_time < 3000 )
+        {
+            continue;
+        }
+        s.rr_stone_power_tries = ( s.rr_stone_power_tries ?? 0 ) + 1;
+        if ( s.rr_stone_power_tries > 5 )
+        {
+            continue;
+        }
+        s.rr_stone_power_time = gettime();
+        // The machine's think thread is waiting for the power flag here, so
+        // powering it on now sticks until the real power comes on.
+        mdl perk_machines::perk_machine_power_on( key, mdl.interact );
+        level notify( key + "_power_on" );
+        rr_stone_debug( "Quick Revive machine: power on (try " + s.rr_stone_power_tries + ")" );
+    }
+    if ( !( level.rr_stone_power_found_last === found ) )
+    {
+        level.rr_stone_power_found_last = found;
+        rr_stone_debug( "Quick Revive machines found: " + found );
+    }
+}
+
+// Response hook used by zm_laststand before letting a player go down /
+// ending the game: true keeps him in last stand while a Quick Revive comes.
+function private rr_stone_keep_alive( params )
+{
+    if ( !rr_stone_on() || !isdefined( level.players ) )
+    {
+        return false;
+    }
+    foreach ( p in level.players )
+    {
+        if ( isdefined( p ) && ( istrue( p.rr_stone_reviving ) || ( istrue( p.rr_stone_token ) && isalive( p ) ) ) )
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// v10.0: buying Quick Revive gives one self revive (while you still have
+// Quick Revive revives left). Going down uses it automatically after
+// level.rr_stone_qr_delay seconds. Losing Quick Revive removes it.
+// v10.0: same trick as the classic zombies mod: while you have a Quick
+// Revive revive you hold a real self revive (count 1), so the game lets you
+// go down and does not end the match. It can't be used by hand (blocked in
+// rr_stone_qr_revive); Quick Revive uses it after the wait.
+// The game takes your perks the moment you go down, so losing Quick Revive
+// only removes the revive if it stays gone for 2 s without a down.
+function private rr_stone_token( stone_on )
+{
+    if ( istrue( self.rr_stone_reviving ) || istrue( self.inlaststand ) || !isalive( self ) )
+    {
+        self.rr_stone_noqr_ms = undefined;
+        return;
+    }
+    want = stone_on && self rr_stone_can_qr();
+    if ( want )
+    {
+        self.rr_stone_noqr_ms = undefined;
+        if ( !istrue( self.rr_stone_token ) )
+        {
+            self.rr_stone_token = 1;
+            rr_stone_debug( self.name + ": Quick Revive revive ready (" + ( self.rr_stone_qr_used ?? 0 ) + "/" + self rr_stone_max() + " used)" );
+        }
+        if ( self laststand::getselfrevivecount() < 1 )
+        {
+            self laststand::setselfrevivecount( 1 );
+        }
+        return;
+    }
+    if ( istrue( self.rr_stone_token ) )
+    {
+        if ( stone_on && !isdefined( self.rr_stone_noqr_ms ) )
+        {
+            self.rr_stone_noqr_ms = gettime();
+            return;
+        }
+        if ( stone_on && gettime() - self.rr_stone_noqr_ms < 2000 )
+        {
+            return;
+        }
+        self.rr_stone_noqr_ms = undefined;
+        self.rr_stone_token = 0;
+        self laststand::setselfrevivecount( 0 );
+        rr_stone_debug( self.name + ": Quick Revive revive removed (no Quick Revive)" );
+        return;
+    }
+    if ( stone_on && self laststand::getselfrevivecount() > 0 )
+    {
+        self laststand::setselfrevivecount( 0 );
+    }
+}
+
+function private rr_stone_down( params )
+{
+    if ( !isplayer( self ) || !rr_stone_on() )
+    {
+        return;
+    }
+    rr_stone_debug( self.name + " DOWN: health " + self.health + ", self revives " + self laststand::getselfrevivecount() + ", token " + istrue( self.rr_stone_token ) + ", QR " + self rr_stone_has_qr() );
+    self thread rr_stone_log_down_state();
+    used = self.rr_stone_qr_used ?? 0;
+    mx = self rr_stone_max();
+    // v10.0: decided here (like v10.0), not only by the self revive token.
+    if ( !istrue( self.rr_stone_token ) && !( self rr_stone_has_qr() && used < mx ) )
+    {
+        rr_stone_debug( self.name + " down, no Quick Revive self revive (" + used + "/" + mx + " used" + ( self rr_stone_has_qr() ? "" : ", no Quick Revive" ) + ")" );
+        return;
+    }
+    self.rr_stone_qr_used = used + 1;
+    self.rr_stone_reviving = 1;
+    self.isselfreviving = 1;   // blocks the self revive button (laststand::selfrevivethink)
+    self laststand::allowselfrevive( 0 );   // v10.0: hides the "Hold to Self-Revive" prompt
+    rr_stone_debug( self.name + " Quick Revive " + self.rr_stone_qr_used + "/" + mx + ": up in " + level.rr_stone_qr_delay + "s" );
+    self thread rr_stone_qr_revive();
+}
+
+function private rr_stone_qr_revive()
+{
+    self endon( #"death_or_disconnect" );
+    level endon( #"game_ended" );
+    if ( level.rr_stone_revive_text >= 1 )
+    {
+        self iprintlnbold( "Reviving " + self.name );
+    }
+    // v10.0: clock based wait (the counter loop did not wait at all).
+    wait 0.1;
+    delay_ms = int( level.rr_stone_qr_delay * 1000 );
+    start_ms = gettime();
+    while ( gettime() - start_ms < delay_ms )
+    {
+        if ( !istrue( self.inlaststand ) )
+        {
+            break;
+        }
+        self.isselfreviving = 1;
+        self laststand::allowselfrevive( 0 );
+        self rr_stone_revive_bar( ( gettime() - start_ms ) / delay_ms );
+        wait 0.1;
+    }
+    self.isselfreviving = 0;
+    rr_stone_debug( self.name + " Quick Revive wait done after " + ( ( gettime() - start_ms ) / 1000.0 ) + "s, in last stand " + istrue( self.inlaststand ) );
+    self rr_stone_revive_bar_clear();
+    if ( istrue( self.inlaststand ) )
+    {
+        self thread laststand::auto_revive( self, "last_stand_revived" );
+        rr_stone_debug( self.name + " revived by Quick Revive" );
+        start_ms = gettime();
+        while ( istrue( self.inlaststand ) && gettime() - start_ms < 3000 )
+        {
+            wait 0.05;
+        }
+        if ( istrue( self.inlaststand ) )
+        {
+            // Same fallback as the classic mod: force the self revive exit.
+            rr_stone_debug( self.name + ": auto revive stuck, forcing the self revive" );
+            self thread laststand::exit( laststand::getlaststandexitselfrevive(), self );
+            start_ms = gettime();
+            while ( istrue( self.inlaststand ) && gettime() - start_ms < 1000 )
+            {
+                wait 0.05;
+            }
+        }
+    }
+    else
+    {
+        // A teammate got him up first: this revive is not used.
+        self.rr_stone_qr_used--;
+        self.rr_stone_reviving = 0;
+        rr_stone_debug( self.name + " was revived by a teammate first, Quick Revive revive kept" );
+        return;
+    }
+    self.rr_stone_token = 0;
+    self laststand::setselfrevivecount( 0 );
+    // v10.0: Quick Revive is lost the moment you are up (classic). Only
+    // here: buying it again afterwards is never undone.
+    if ( level.rr_stone_take_qr >= 1 && self rr_stone_has_qr() )
+    {
+        self utility::callsharedfunc( #"zombie_perks", #"take_perk", "specialty_quickrevive" );
+        rr_stone_debug( "Quick Revive perk taken" );
+    }
+    else
+    {
+        rr_stone_debug( "Quick Revive already gone after the revive" );
+    }
+    self.rr_stone_reviving = 0;
+}
+
+// v10.0: zm_laststand runs this (self = player who went down / died)
+// instead of its own check. While a Quick Revive is on the way the match
+// does not end; otherwise the stock check runs as normal.
+function rr_stone_alive_check()
+{
+    self endon( #"disconnect" );
+    waitframe();
+    if ( isdefined( level.players ) )
+    {
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) && istrue( p.rr_stone_reviving ) && isalive( p ) )
+            {
+                rr_stone_debug( "Game over check skipped: Quick Revive coming for " + p.name );
+                return;
+            }
+        }
+    }
+    self zm_laststand::function_939a1c1c651dca54( 0, 0 );
+}
+
+// v10.0 debug: what the down looks like after 1 and 4 seconds.
+function private rr_stone_log_down_state()
+{
+    self endon( #"death_or_disconnect" );
+    wait 1;
+    rr_stone_debug( self.name + " 1s after down: in last stand " + istrue( self.inlaststand ) + ", alive " + isalive( self ) + ", health " + self.health );
+    wait 3;
+    rr_stone_debug( self.name + " 4s after down: in last stand " + istrue( self.inlaststand ) + ", alive " + isalive( self ) );
+}
+
+function private rr_stone_log_revived( params )
+{
+    reason = "?";
+    if ( isdefined( params ) && isdefined( params.reason ) )
+    {
+        reason = "" + params.reason;
+    }
+    rr_stone_debug( ( isplayer( self ) ? self.name : "player" ) + " got up, reason: " + reason );
+}
+
+function private rr_stone_log_game_end()
+{
+    level waittill( #"game_ended" );
+    rr_stone_debug( "GAME ENDED" );
+}
+
+// The stock revive bar, filled over the Quick Revive wait, with this player
+// as the reviver (so it reads "Reviving" + his name like a teammate revive).
+function private rr_stone_revive_bar( progress )
+{
+    if ( level.rr_stone_revive_bar < 1 )
+    {
+        return;
+    }
+    self setclientomnvar( "ui_reviver_id", self getentitynumber() );
+    self laststand::setstateomnvar( level.rr_stone_revive_bar_state );
+    self laststand::setprogressomnvar( max( progress, 0.01 ) );
+}
+
+function private rr_stone_revive_bar_clear()
+{
+    if ( level.rr_stone_revive_bar < 1 )
+    {
+        return;
+    }
+    self setclientomnvar( "ui_reviver_id", -1 );
+    self laststand::setstateomnvar( 0 );
+    self laststand::setprogressomnvar( 0 );
+}
+
+// No self revive kit spawns while the relic is on (drops, T.E.D.D., ...).
+function private rr_stone_item_spawn( params )
+{
+    if ( !rr_stone_on() || !isdefined( params ) || !isdefined( params.itembundle ) || !isdefined( params.itembundle.ref ) )
+    {
+        return true;
+    }
+    ref = params.itembundle.ref;
+    if ( isstring( ref ) && issubstr( ref, "self_revive" ) )
+    {
+        rr_stone_debug( "Blocked self revive spawn: " + ref );
+        return false;
+    }
+    return true;
+}
+
+
+// =====================================================================
+// v10.0 CURSED REIMAGINED REVIVE SYSTEM (no Focusing Stone)
+// =====================================================================
+// Switch: level.cursed_revive in zm_cursed_reimagined.gsc (set only in the
+// Cursed Reimagined modes). With the Focusing Stone on, its rework above
+// is used instead.
+//  - Self revives only come from Quick Revive: no kits from loot, crafting,
+//    T.E.D.D. tasks or rewards; no starting self revive.
+//  - Solo: buying Quick Revive gives one self revive (one held at a time).
+//    It is a normal self revive (hold the button). Using it removes Quick
+//    Revive, so you buy it again for the next one. Limit per match:
+//    level.rr_crr_max (3), +1 with the Emergency Medkit augment.
+//    Quick Revive works without the power.
+//  - Co-op: no self revives (teammates, Dying Wish, Last Chance), except
+//    with the Emergency Medkit augment: buying Quick Revive gives one self
+//    revive, once per match (same rules as solo, limit 1).
+//  - Quick Revive costs 500 solo / 1500 co-op. Dying Wish / Last Chance work as stock.
+
+function private rr_crr_on()
+{
+    return istrue( level.cursed_revive ) && !rr_stone_on();
+}
+
+function private rr_crr_watch()
+{
+    level endon( #"game_ended" );
+    hooked = 0;
+    while ( true )
+    {
+        wait 0.25;
+        if ( !rr_crr_on() )
+        {
+            continue;
+        }
+        if ( !hooked )
+        {
+            hooked = 1;
+            level callback::add( #"player_laststand_revived", &rr_crr_revived );
+            level callback::add( #"player_laststand", &rr_crr_down );
+            level callback::add( #"item_spawn_allowed", &rr_crr_item_spawn );
+            rr_stone_debug( "Cursed revive system ON" );
+        }
+        // Self revive drops (loot, T.E.D.D. rewards) become nothing.
+        if ( isdefined( level.commonitem ) && isarray( level.commonitem.var_60b382bc384e5620 ) && !isdefined( level.commonitem.var_60b382bc384e5620[ %"itemspawnentry:zm_sat_item_revive_self_revive" ] ) )
+        {
+            common_item::function_f77c7eedea4fc99f( %"itemspawnentry:zm_sat_item_revive_self_revive", %"none" );
+        }
+        // Crafting table: no self revive (kept in the chain with Rocket).
+        cur = level.var_71b6079fc23545cd;
+        if ( !( cur === &rr_crr_craft_filter ) )
+        {
+            if ( cur === &rr_rocket_craft_filter )
+            {
+                if ( !( level.rr_rocket_orig_filter === &rr_crr_craft_filter ) )
+                {
+                    level.rr_crr_orig_filter = level.rr_rocket_orig_filter;
+                    level.rr_rocket_orig_filter = &rr_crr_craft_filter;
+                }
+            }
+            else
+            {
+                level.rr_crr_orig_filter = cur;
+                level.var_71b6079fc23545cd = &rr_crr_craft_filter;
+            }
+        }
+        if ( isdefined( level.players ) )
+        {
+            foreach ( p in level.players )
+            {
+                if ( isdefined( p ) )
+                {
+                    p rr_crr_player();
+                }
+            }
+        }
+    }
+}
+
+// Self revives this player can get in this match: solo level.rr_crr_max
+// (+1 with Emergency Medkit), co-op only 1 with Emergency Medkit (as the
+// Focusing Stone's rr_stone_max).
+function private rr_crr_max()
+{
+    emk = self rr_stone_has_emk();
+    if ( rr_stone_solo() )
+    {
+        return level.rr_crr_max + ( emk ? 1 : 0 );
+    }
+    return emk ? 1 : 0;
+}
+
+function private rr_crr_player()
+{
+    // No starting / hot-join self revives from the game.
+    self.n_solo_self_revives = 0;
+    self.n_coop_self_revives = 0;
+    if ( !isalive( self ) || istrue( self.inlaststand ) )
+    {
+        return;
+    }
+    count = self laststand::getselfrevivecount();
+    if ( !rr_stone_solo() && !self rr_stone_has_emk() )
+    {
+        // Co-op without Emergency Medkit (+ Quick Revive): no self revives.
+        self.rr_crr_held = 0;
+        self.rr_crr_had_qr = self rr_stone_has_qr();
+        if ( count > 0 )
+        {
+            self laststand::setselfrevivecount( 0 );
+            rr_stone_debug( self.name + ": co-op, self revive removed" );
+        }
+        return;
+    }
+    has = self rr_stone_has_qr();
+    if ( has && !istrue( self.rr_crr_had_qr ) )
+    {
+        // Quick Revive just bought: one self revive (if none is held and the
+        // limit is not reached).
+        self.rr_crr_had_qr = 1;
+        used = self.rr_crr_used ?? 0;
+        mx = self rr_crr_max();
+        if ( count < 1 && used < mx )
+        {
+            self laststand::setselfrevivecount( 1 );
+            self.rr_crr_held = 1;
+            count = 1;
+            rr_stone_debug( self.name + ": Quick Revive bought, self revive given (" + used + "/" + mx + " used)" );
+        }
+        else
+        {
+            rr_stone_debug( self.name + ": Quick Revive bought, no self revive (" + used + "/" + mx + " used, held " + count + ")" );
+        }
+    }
+    else if ( !has )
+    {
+        self.rr_crr_had_qr = 0;
+    }
+    if ( count > 0 && !istrue( self.rr_crr_held ) )
+    {
+        // Not from Quick Revive (starting one, ...): removed.
+        self laststand::setselfrevivecount( 0 );
+        rr_stone_debug( self.name + ": self revive not from Quick Revive removed" );
+    }
+    else if ( count < 1 && istrue( self.rr_crr_held ) )
+    {
+        self.rr_crr_held = 0;
+    }
+}
+
+// A self revive was used: it counts, and Quick Revive is lost.
+function private rr_crr_revived( params )
+{
+    if ( !isplayer( self ) || !rr_crr_on() || !isdefined( params ) )
+    {
+        return;
+    }
+    // Equivalent Exchange: drop the Quick Revive mark kept while down.
+    if ( istrue( self.rr_crr_qr_mark ) )
+    {
+        self.rr_crr_qr_mark = 0;
+        if ( isdefined( self.a_perks ) )
+        {
+            self.a_perks[ "specialty_quickrevive" ] = undefined;
+        }
+        if ( params.reason === "last_stand_revived_quick_revive_augment" )
+        {
+            self thread rr_crr_qr_return();
+        }
+    }
+    if ( !( params.reason === "last_stand_self_revive" ) )
+    {
+        return;
+    }
+    self.rr_crr_used = ( self.rr_crr_used ?? 0 ) + 1;
+    self.rr_crr_held = 0;
+    if ( self rr_stone_has_qr() )
+    {
+        self utility::callsharedfunc( #"zombie_perks", #"take_perk", "specialty_quickrevive" );
+    }
+    self.rr_crr_had_qr = 0;
+    rr_stone_debug( self.name + ": self revive used (" + self.rr_crr_used + "/" + self rr_crr_max() + "), Quick Revive removed" );
+}
+
+function private rr_crr_item_spawn( params )
+{
+    if ( !rr_crr_on() || !isdefined( params ) || !isdefined( params.itembundle ) || !isdefined( params.itembundle.ref ) )
+    {
+        return true;
+    }
+    ref = params.itembundle.ref;
+    if ( isstring( ref ) && issubstr( ref, "self_revive" ) )
+    {
+        return false;
+    }
+    return true;
+}
+
+// Crafting table filter (same signature as the stock one): no self revive.
+function rr_crr_craft_filter( s_item, current_response )
+{
+    if ( rr_crr_on() && isdefined( s_item ) && isdefined( s_item.itemref ) && getxhashasset( s_item.itemref ) == %"equip_self_revive" )
+    {
+        return false;
+    }
+    if ( isdefined( level.rr_crr_orig_filter ) && !( level.rr_crr_orig_filter === &rr_crr_craft_filter ) && !( level.rr_crr_orig_filter === &rr_rocket_craft_filter ) )
+    {
+        return self [[ level.rr_crr_orig_filter ]]( s_item, current_response );
+    }
+    return true;
+}
+
+
+// v10.0 debug (level.rr_stone_debug = 1): Dying Wish / Last Chance state,
+// written to the revive log when something changes and when a player goes
+// down.
+function private rr_aug_debug_watch()
+{
+    level endon( #"game_ended" );
+    if ( !istrue( level.rr_stone_debug ) )
+    {
+        return;
+    }
+    level callback::add( #"player_laststand", &rr_aug_debug_down );
+    while ( true )
+    {
+        wait 0.25;
+        if ( !isdefined( level.players ) )
+        {
+            continue;
+        }
+        foreach ( p in level.players )
+        {
+            if ( !isdefined( p ) )
+            {
+                continue;
+            }
+            st = p rr_aug_debug_state();
+            if ( !( p.rr_aug_last === st ) )
+            {
+                p.rr_aug_last = st;
+                rr_stone_debug( p.name + " " + st );
+            }
+        }
+    }
+}
+
+function private rr_aug_debug_state()
+{
+    dw = 0;
+    lc = 0;
+    if ( isdefined( level.zombie_augments ) )
+    {
+        dw = istrue( self utility::callsharedfunc( #"zombie", #"player_has_augment", #"quick_revive_dying_wish" ) );
+        lc = istrue( self utility::callsharedfunc( #"zombie", #"player_has_augment", #"quick_revive_last_chance" ) );
+    }
+    return "QR " + self rr_stone_has_qr() + " | DW aug " + dw + " used " + ( self.var_6f9595e5de90c2aa ?? -1 ) + " active " + istrue( self.quick_revive_dying_wish ) + " | LC aug " + lc + " used " + ( self.numlastchancerevives ?? -1 ) + " | down " + istrue( self.inlaststand ) + " | self rev " + self laststand::getselfrevivecount() + " | stone " + rr_stone_on() + " crr " + rr_crr_on();
+}
+
+function private rr_aug_debug_down( params )
+{
+    if ( !isplayer( self ) )
+    {
+        return;
+    }
+    rr_stone_debug( self.name + " WENT DOWN: " + self rr_aug_debug_state() );
+}
+
+// Equivalent Exchange (Last Chance) needs Quick Revive while down, but the
+// game takes the newest perk at the down (Quick Revive when it is the only
+// one). While down, Quick Revive is marked as held again (only the check,
+// no perk effects), so Last Chance can revive you. When Last Chance revives
+// you, Quick Revive is given back; any other revive keeps the stock perk loss.
+function private rr_crr_down( params )
+{
+    if ( !isplayer( self ) || !rr_crr_on() )
+    {
+        return;
+    }
+    self.rr_crr_qr_mark = 0;
+    if ( !self rr_stone_has_qr() )
+    {
+        return;
+    }
+    if ( !istrue( self utility::callsharedfunc( #"zombie", #"player_has_augment", #"quick_revive_last_chance" ) ) )
+    {
+        return;
+    }
+    if ( ( self.numlastchancerevives ?? 0 ) >= 3 )
+    {
+        return;
+    }
+    self thread rr_crr_keep_qr();
+}
+
+function private rr_crr_keep_qr()
+{
+    self endon( #"death_or_disconnect" );
+    level endon( #"game_ended" );
+    stop_time = gettime() + 2000;
+    while ( gettime() < stop_time && istrue( self.inlaststand ) )
+    {
+        waitframe();
+        if ( !istrue( self.inlaststand ) )
+        {
+            return;
+        }
+        if ( !self rr_stone_has_qr() && isdefined( self.a_perks ) )
+        {
+            self.a_perks[ "specialty_quickrevive" ] = 1;
+            self.rr_crr_qr_mark = 1;
+            rr_stone_debug( self.name + ": down with Equivalent Exchange, Quick Revive kept for it (" + ( self.numlastchancerevives ?? 0 ) + "/3 used)" );
+            self thread rr_crr_mark_clear();
+            return;
+        }
+    }
+}
+
+// Bled out / match over: the mark goes.
+function private rr_crr_mark_clear()
+{
+    self endon( #"disconnect" );
+    self waittill( #"death" );
+    if ( istrue( self.rr_crr_qr_mark ) )
+    {
+        self.rr_crr_qr_mark = 0;
+        if ( isdefined( self.a_perks ) )
+        {
+            self.a_perks[ "specialty_quickrevive" ] = undefined;
+        }
+    }
+}
+
+// After a Last Chance revive the game gives lost perks back; if Quick Revive
+// is still missing after that, give it.
+function private rr_crr_qr_return()
+{
+    self endon( #"death_or_disconnect" );
+    level endon( #"game_ended" );
+    wait 1.5;
+    if ( !self rr_stone_has_qr() && !istrue( self.inlaststand ) )
+    {
+        self utility::callsharedfunc( #"loot_perks", #"give_perk", "specialty_quickrevive", 1 );
+    }
+    rr_stone_debug( self.name + ": revived by Equivalent Exchange (" + ( self.numlastchancerevives ?? 0 ) + "/3), Quick Revive " + self rr_stone_has_qr() );
 }
