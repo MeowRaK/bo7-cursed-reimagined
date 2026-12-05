@@ -6,7 +6,7 @@ A classic-inspired gameplay overhaul for **Call of Duty: Black Ops 7 Zombies**, 
 
 Cursed Reimagined brings back elements of classic Zombies while preserving BO7's modern gameplay systems. It reworks weapon progression, Pack-a-Punch, armor, perks, melee combat, Wonder Weapons, enemy health scaling, Power-Ups, Field Upgrades, and Relics to deliver a more traditional Zombies experience.
 
-> **Latest: v9.0** — Armor Rework v3, Relic Rebalance integration, and the Dancing Arnie Hard Armor rework. See [sections 5](#5-classic-armor-progression--armor-rework-v3), [20](#20-relic-rebalance-integration) and [21](#21-dancing-arnie-rework--hard-armor).
+> **Latest: v10.0** — New revive system, Mystery Box equal odds (no wall-buys, works with the Kronos BO6 / BO7 / Both box option), fixed Field Upgrade costs, BO3 GobbleGum prices, more Relic reworks, synced round transitions, and a new optional file with perk & augment changes. See [sections 2](#2-mystery-box-overhaul), [13](#13-field-upgrade-recharging), [20](#20-relic-rebalance-integration) and [23–27](#23-revive-system).
 
 ## Supported Game Modes
 
@@ -27,7 +27,9 @@ The mod is designed specifically for these three modes and does not intentionall
 **Notes**
 
 - The mod pack already includes **Relic Rebalance**. If you installed Relic Rebalance (or its older `zm_golden_spork_rework.gsc`) on its own before, delete that copy so it doesn't run twice.
-- Keep the `.lua` files from the archive: they provide the custom Arsenal prompt and the Relic Rebalance menu descriptions.
+- **Updating from v9.0 or older:** delete the old `cursed_reimagined` folder first. The old optional files (`zm_cursed_augments.gsc`, `zm_builds_pap.gsc`, `zm_oscar.gsc`, `zm_ww_box_skip.gsc`, `zm_no_mrpeeks_eggs.gsc`) are now combined into `zm_cursed_optional.gsc`, and keeping them would run them twice.
+- **Optional features** are switched on or off at the top of `scripts/zm_cursed_optional.gsc` (see [section 27](#27-optional-features)).
+- Keep the `.lua` files from the archive: they provide the custom Arsenal prompt, the Relic Rebalance menu descriptions and the new augment names/descriptions.
 - **BO3 Health users:** use `zm_cursed_reimagined_bo3c.gsc` instead of `zm_cursed_reimagined.gsc` (see [BO3 Health Compatibility](#bo3-health-compatibility)). Never install both.
 - **Uninstall:** delete the extracted files from `kronos/mods`.
 
@@ -57,7 +59,12 @@ The Mystery Box has been adjusted to provide more consistent weapon progression 
 - Regular weapons always appear at **Green / Uncommon rarity**, regardless of the round.
 - Blue, Purple, and Gold regular weapon rolls are disabled.
 - Aether Tools are removed from the loot pool.
+- **Equal Odds:** Every weapon in the box has the same chance, like classic Zombies (stock BO7 picks a weapon class first, so weapons in small classes were much more common). Wonder Weapons keep their own separate chance.
+- **No Wall-Buys:** Each map's wall-buy weapons are removed from its box.
+- **Kronos Box Option:** Works with the Kronos box weapons setting (**BO7 / BO6 / Both**). BO6 weapons also get equal odds, and in **Both** mode every weapon from both games has the same chance.
+- **Fire Sale:** The extra Fire Sale boxes can be used right away instead of waiting about 5 seconds for each box to appear.
 - **Map-Exclusive Wonder Weapons:** Each map's exclusive Wonder Weapon can now be obtained from the Mystery Box from round 1, without completing its quest, with the same chance as the Ray Gun. Up to **4 copies** can exist at once (held or on the ground).
+- **Wonder Weapon Quest Skip (optional):** Getting the map's Wonder Weapon from the box also skips its build quest for the main Easter egg. Totenreich keeps its quest. See [section 27](#27-optional-features).
 - **Mister Peeks Mayhem:** The Mystery Box chance of obtaining the Ray Gun or Ray Gun Mark II has been reduced by **20%**.
 - Ultra Legacy Weapons remain available through their separate loot system.
 - **Mystery Box Zombie Builds:** Meleeing the Mystery Box allows the weapon to retain the saved Zombie Build attachments of the player who meleed it, even if another player purchases the weapon.
@@ -104,7 +111,7 @@ Armor protection now depends on **Jugger-Nog** and its equipped **Major Augment*
 | **Jugger-Nog (Any Major Augment Except Turtle Shell)** | 70% of normal armor protection | Health takes no damage; armor loses 50% of the hit |
 | **Jugger-Nog (Turtle Shell)** | 85% of normal armor protection | Health takes no damage; armor loses 50% of the hit |
 
-Jugger-Nog Major Augments: **Probiotic, Iron Core, Reactive Armor and Turtle Shell**. Minor Augments (Thicker Plates, Retaliation, Perfect Counter, Well Constructed) do not count as a Major.
+Jugger-Nog Major Augments: **Probiotic, Iron Core (ICU with the perk changes), Reactive Armor and Turtle Shell**. Minor Augments (Thicker Plates, Retaliation, Perfect Counter, Well Constructed) do not count as a Major.
 
 **Front-Hit Damage Mitigation by Armor Level**
 
@@ -142,7 +149,7 @@ The package includes a separately maintained Classic Perks script that restores 
 | Perk | Cost |
 | --- | --- |
 | Juggernog | 2,500 |
-| Quick Revive | 1,500 |
+| Quick Revive | 500 (solo) / 1,500 (co-op) |
 | Speed Cola | 3,000 |
 | Stamin-Up | 2,000 |
 | Deadshot Daiquiri | 1,500 |
@@ -153,7 +160,7 @@ The package includes a separately maintained Classic Perks script that restores 
 | Melee Macchiato | 1,500 |
 | Wisp Tea | 2,000 |
 
-Additional perks use the prices defined in the included Classic Perks script.
+Additional perks use the prices defined in the included Classic Perks script. Quick Revive's price comes from the [revive system](#23-revive-system).
 
 **Wunderfizz:**
 
@@ -170,6 +177,8 @@ Players spawn with their own saved Zombie Builds for:
 Configured blueprints, attachments where supported, and cosmetics are preserved.
 
 For example, players can equip the **"The Classic" 1911 blueprint** by assigning it as their saved 1911 Zombie Build.
+
+With **Zombie Builds = PaP** on ([section 27](#27-optional-features)), build attachments are added when the weapon is Pack-a-Punched. Blueprints keep their full build so their look doesn't break.
 
 ### 8. Classic 1911 Damage
 
@@ -231,7 +240,7 @@ The Ray Gun and Ray Gun Mark II are excluded from the map-specific Wonder Weapon
 
 Players begin with **0 preloaded GobbleGums** instead of the usual 3.
 
-GobbleGums can still be acquired and used normally during the match.
+GobbleGums can still be acquired and used normally during the match. See [section 24](#24-bo3-gobblegum-prices) for the new machine prices.
 
 ### 12. Classic Knife System
 
@@ -244,10 +253,20 @@ The classic knife system is enabled through Melee Macchiato's **Mocha Maul** fun
 
 ### 13. Field Upgrade Recharging
 
-Field Upgrades use a fixed recharge requirement instead of becoming more expensive after repeated activations.
+Every Field Upgrade now has **its own fixed kill cost**, and it never goes up after you use it.
 
-- **40 kills** are required for the standard recharge.
-- The required kill count does not increase after each use.
+| Field Upgrade | Kills |
+| --- | ---: |
+| Aether Shroud | 85 |
+| Frenzied Guard | 75 |
+| Healing Aura | 70 |
+| Toxic Growth | 70 |
+| Frost Blast | 60 |
+| Wild Fire | 60 |
+| Mister Peeks | 50 |
+| Tesla Storm | 50 |
+| Dark Flare | 40 |
+| Energy Mine | 40 |
 
 ### 14. Player Health & Armor Damage Scaling
 
@@ -349,11 +368,27 @@ It rebalances Cursed Relics to make their challenges more manageable while keepi
 | Agarthan Device | Every other round, zombies gain a random elemental type. |
 | Music Box | Only critical hits deal damage (**Wonder Weapons exempt**). Critical kills award double points. |
 | Dancing Arnie | Reworked into **Hard Armor** (see [section 21](#21-dancing-arnie-rework--hard-armor)). |
+| Teddy Bear | Time between rounds is still cut by **75%**, but the normal round-end music plays instead of the short one. |
+| Gong | **No Field Upgrade:** nobody has a Field Upgrade while it's on. |
+| Mannequin Turret | Only turns off **T.E.D.D. tasks**. Its other effects are removed. |
+| Focusing Stone | **Classic Quick Revive** (see below). |
+| Seed | **2 box buys** per player. Pick up your guns whenever you want; no third buy, even by switching boxes. |
+| Spider Fang | Perk prices are normal again; **Der Wunderfizz** can't be used and shows no button prompt. |
+| Wrestling Belt | Wall-buys randomize every round, even with Cursed Reimagined's Green wall-buy lock. |
+
+**Focusing Stone: Classic Quick Revive**
+
+Quick Revive works like classic Zombies. When you buy it, you get one revive. If you go down, it picks you up automatically after **8 seconds** (no manual self revive), and you lose Quick Revive.
+
+- **Solo:** 3 revives per match, 4 with the Emergency Medkit augment. Quick Revive works without power and costs **500**.
+- **Co-op:** 1 revive per match, only with the Emergency Medkit augment. Quick Revive costs **1,500**.
+- After your revives run out, you can still buy Quick Revive for its other effects.
+- No self revive kits at all. Dying Wish and Equivalent Exchange don't work with this relic.
 
 **Additional Changes**
 
 - Slower **boss** damage scaling after **Round 51** (damage steps every 20 rounds instead of 10). Normal zombies, Specials and Elites keep Cursed Reimagined's damage scaling.
-- Updated pause menu descriptions for all rebalanced relics.
+- Updated pause menu descriptions for all rebalanced relics (the relic menu no longer sometimes shows the old description).
 
 ### 21. Dancing Arnie Rework — Hard Armor
 
@@ -362,6 +397,7 @@ Dancing Arnie now provides an optional **Hard Armor** challenge.
 - Randomized perk machines are removed; perk machines sell their original perks again.
 - **Hard Armor** reduces front-hit armor protection against normal zombies.
 - Hard Armor applies to normal zombies **including during boss fights**.
+- **Fixed in super Easter egg boss fights:** those fights turn off every relic, which turned off Hard Armor too. It now stays on for the whole fight.
 - Requires the **Standard Version** of Cursed Reimagined.
 
 **Front-Hit Armor Protection**
@@ -418,6 +454,76 @@ Dancing Arnie now provides an optional **Hard Armor** challenge.
 
 The **Sixth Sense** orange screen-edge glow and its warning sound are removed. The augment's damage reduction from zombies behind you still works.
 
+### 23. Revive System
+
+Self revives now only come from **Quick Revive**. They no longer drop from zombies, can't be crafted, and aren't given by T.E.D.D. tasks or other rewards. You also don't start with one.
+
+- **Solo:** Buying Quick Revive gives you one self revive (you can only hold one at a time). Using it takes Quick Revive away, so you buy it again for the next one. **3** per match, **4** with the Emergency Medkit augment. Quick Revive works without power in solo.
+- **Co-op:** No self revives, except **1** per match with the Emergency Medkit augment. Rely on your teammates and Quick Revive's augments.
+- **Eternal Quick Revive:** You get your self revive back as long as you have revives left.
+- **Quick Revive costs 500 in solo and 1,500 in co-op.**
+
+With the **Focusing Stone** relic on, its [Classic Quick Revive](#20-relic-rebalance-integration) rules are used instead.
+
+### 24. BO3 GobbleGum Prices
+
+Each round the **1st gum is free**, the **2nd costs 1,500** and the **3rd costs 4,500**. After the 3rd, you wait for the next round, then prices reset to 0 / 1,500 / 4,500. The price shows on the machine's prompt.
+
+### 25. Power-Ups
+
+- **Random Perk:** If you already have every perk, it gives you a random **Eternal Perk** instead.
+
+### 26. Round Changes
+
+- **Synced Round Transitions:** The round-end effects and music start on the last kill instead of a few seconds later. The transition length stays the same.
+- **No Round Timeout:** The last zombies of a round are no longer killed off by the game after 10 minutes.
+- **Mister Peeks' Headphones:** Can be used again **5 rounds** after the song plays, as many times as you want.
+
+### 27. Optional Features
+
+All optional features are in **one file: `scripts/zm_cursed_optional.gsc`**. Open it and set each switch at the top (**1 = on, 0 = off**). Every augment change also has its own switch there.
+
+| Switch | Default | Feature |
+| --- | :---: | --- |
+| `level.cursed_opt_perk_changes` | 1 | Perk & augment changes (below) |
+| `level.cursed_opt_builds_pap` | 1 | Zombie Builds = PaP |
+| `level.cursed_opt_oscar` | 1 | Oscar changes (Astra Malorum) |
+| `level.cursed_opt_ww_box_skip` | 1 | Box Wonder Weapon skips its build quest |
+| `level.cursed_opt_no_peeks` | 0 | No More Peeks |
+
+**Perk & Augment Changes**
+
+| Perk | Augment | Change |
+| --- | --- | --- |
+| Quick Revive | **Medical Marvel** *(replaces Dying Wish)* | Slightly faster revives and health regeneration. |
+| Quick Revive | **Adrenaline Rush** *(reworked)* | Movement speed is increased while regenerating health. |
+| Quick Revive | **Karmic Return** *(merged with Swift Recovery)* | After reviving or being revived, both players gain increased movement speed and full health. |
+| Quick Revive | **Slow Death** *(buff)* | Bleed out slower, plus temporary invisibility to zombies after being revived. |
+| Quick Revive | **Partial Recovery** *(new, replaces Swift Recovery)* | Regain one plate after being revived or reviving a teammate. |
+| Deadshot Daiquiri | *Base perk* | Removes ADS and scope sway and reduces recoil. |
+| Jugger-Nog | **ICU** *(replaces Iron Core)* | Health regeneration starts faster at lower health. |
+| Double Tap | **Double Dealer** *(buff)* | Keeps every 4th bullet dealing double damage, and occasionally fires a bullet for free. |
+| Healing Aura | **Persistence** *(buff)* | Players revived by your Healing Aura keep **all** of their perks. |
+
+The new augment names and descriptions are shown by `lua/relic_rebalance_post.lua`. If you turn an augment change off, also set it to `false` in `AUG_SHOW` in that file so the menu shows the stock text.
+
+**Zombie Builds = PaP**
+
+Attachments from your Zombie Builds only go on a weapon when it is Pack-a-Punched. Camos, reticles, charms, stickers and other cosmetics stay on the base weapon (Mystery Box, wall-buys, starting 1911). Blueprint weapons keep their full build so their look doesn't break (`level.builds_pap_blueprints`).
+
+**Box Wonder Weapon Skips Its Quest**
+
+Getting the map's Wonder Weapon from the Mystery Box completes its build quest for the main Easter egg. Totenreich keeps its quest.
+
+**Oscar (Astra Malorum)**
+
+- Killing Oscar yourself drops a **Random Perk** power-up.
+- Oscar comes back every round after he dies until the Wonder Weapon is built, then uses the stock respawn timing.
+
+**No More Peeks** *(off by default)*
+
+Stops the Mister Peeks relic event: no per-round Peeks spawns and no egg rewards.
+
 ---
 ## BO3 Health Compatibility
 
@@ -445,3 +551,5 @@ https://github.com/MeowRaK/bo7-cursed-reimagined-bo3-health
 - **@SirKazuto** — Original enemy health scaling system, modified and integrated into Cursed Reimagined.
 - **@tomwragg13** — Original Enhanced Full Power mod, providing random Scorestreak rewards.
 - **@landofsunder** (Discord) — Original Relic Rebalance mod, integrated into the Cursed Reimagined Mod Pack.
+- **xrmy** (Discord: `@xrmy7`) — Script that skips the Wonder Weapon build quest when the Wonder Weapon is obtained from the Mystery Box.
+- **Straight Up Rat** (Discord: `@straightuprat`) — Testing and suggestions.
