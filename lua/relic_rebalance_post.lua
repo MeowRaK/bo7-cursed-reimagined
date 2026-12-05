@@ -1,4 +1,4 @@
--- Relic Rebalance - relic menu text (companion to zm_relic_rebalance.gsc)  v3
+-- Relic Rebalance - relic menu text (companion to zm_relic_rebalance.gsc)  v10.0
 -- Install: Assets/Lua/relic_rebalance_post.lua (same pack as the .gsc).
 --
 -- The game's relic widgets (relic select menu, the pause menu's relic box)
@@ -6,7 +6,7 @@
 -- file wraps Engine.localize: when the finished text is a reworked relic's
 -- stock description, the new description is returned instead.
 --
--- v3: built to stay light. Every lookup is cached, nothing is created per
+-- v10.0: built to stay light. Every lookup is cached, nothing is created per
 -- call, and loading the file again (new match / UI reload) replaces the old
 -- hook instead of stacking another one on top.
 
@@ -15,8 +15,8 @@
 local BADGE = 0
 -- 1 = with the Rocket relic, Totenreich's Glocke and Wunderbarrage still show
 -- at the crafting table (once unlocked) while other scorestreaks are hidden.
-local ROCKET_SHOW_TOTENREICH = 1
-local ROCKET_KEEP = { "zm_bernard_primary", "zm_bernard_secondary" }
+local ROCKET_SHOW_TOTENREICH = 0   -- v10.0: off (did not reach the menu; the .gsc handles it per map)
+local ROCKET_KEEP = { "zm_bernard_primary", "zm_bernard_secondary", "combat_bow" }
 -- 1 = swap relic descriptions where menus read them from data models.
 -- 0 = off (use this to rule it out if a menu crashes).
 local MODEL_HOOK = 1
@@ -48,9 +48,9 @@ local RELICS = {
           .. "Max health is 100 without Juggernog. "
           .. "Armored zombies hit you as hard as normal zombies, but wear your armor down faster. "
           .. "Armor blocks less damage; other enemies wear it down at its normal rate." },
-    { id = "pen", short = "Mimics appear every other round and vanish at round end", name = "Lawyer's Pen",
+    { id = "pen", short = "Mimics appear on odd rounds and vanish at round end", name = "Lawyer's Pen",
       key = "zm_sat_r_mod/lawyers_pen_modifier", stock = "Mimic props have infiltrated the map",
-      text = "Every other round, killed zombies can leave Mimics disguised as items behind. "
+      text = "On odd rounds (1, 3, 5...), killed zombies can leave Mimics disguised as items behind. "
           .. "Any Mimic props left when the round ends disappear." },
     { id = "wings", short = "Max one power-up per round, in the classic drop cycle", name = "Dragon Wings",
       key = "zm_sat_r_mod/dragon_wings_modifier", stock = "Normal Power-Up spawns are disabled",
@@ -89,24 +89,82 @@ local RELICS = {
     { id = "cph", short = "Perk decay - every 350 kills, you lose a perk", name = "Civil Protector Head",
       key = "zm_sat_r_mod/civil_protector_head_modifier", stock = "Perk decay - every 100 kills, you lose a perk",
       text = "Perk decay - every 350 kills, you lose a perk" },
-    { id = "mangler", short = "No Arsenal; Ultra Aether Tools and PaP 4 crystals can drop", name = "Mangler Helmet",
+    { id = "mangler", short = "No Arsenal; PaP 4 Aether Crystals can drop", name = "Mangler Helmet",
       key = "zm_sat_r_mod/manglerhelment_modifier", stock = "No Arsenal",
-      text = "No Arsenal. Ultra Aether Tools and PaP 4 Aether Crystals can drop; from round 40 they replace "
-          .. "Legendary Aether Tools and PaP 3 Aether Crystals." },
-    { id = "agarthan", short = "Every other round zombies become a random element", name = "Agarthan Device",
+      text = "No Arsenal. PaP 4 Aether Crystals can drop; from round 40 they replace PaP 3 Aether Crystals. "
+          .. "Aether Tools stay off in Cursed Reimagined." },
+    { id = "agarthan", short = "On even rounds zombies can become a random element", name = "Agarthan Device",
       key = "zm_sat_r_mod/agarthan_device_modifier", stock = "Each round, the type of zombies will be randomized",
-      text = "Every other round the zombies change to a random elemental type. They never super sprint, "
+      text = "On even rounds (2, 4, 6...) the zombies can change to a random elemental type. They never super sprint, "
           .. "and armored zombies don't spawn during those rounds." },
     { id = "mubox", short = "Only critical hits do damage (wonder weapons exempt); critical kills give 200 points", name = "Music Box",
       key = "zm_sat_r_mod/mu_box_modifier", stock = "Enemies only take critical damage",
       text = "Enemies only take critical damage. Wonder weapons ignore this and deal full damage. "
           .. "Critical kills give double points." },
-    { id = "arnie", short = "Hard armor: less front armor protection; bosses, specials and elites hit armor as normal", name = "Dancing Arnie",
+    { id = "arnie", short = "Hard armor: less front armor vs normal zombies; better back armor in boss fights", name = "Dancing Arnie",
       key = "zm_sat_r_mod/dancing_arnie_modifier", stock = "All Perk-a-Cola machines have been cursed and now give out random Perk-a-Colas",
-      text = "Perk machines work normally. Against normal zombies, Turtle Shell blocks half its normal armor share from the front "
-          .. "and other Juggernog major augments block nothing from the front; back hits are unchanged. "
-          .. "Specials, elites and boss attacks use normal armor. Needs Cursed Reimagined." },
+      text = "Perk machines work normally. Hard armor vs normal zombies (boss fights included): with Turtle Shell, "
+          .. "armor takes 50% of front hits instead of 85%; with other Juggernog major augments, it takes none instead of 70%. "
+          .. "Back hits are unchanged. Specials, elites and bosses use stock armor, but in boss fights "
+          .. "their back hits are fully blocked by armor for every setup. Needs Cursed Reimagined." },
+    { id = "mannequin", short = "TEDD tasks are disabled", name = "Mannequin Turret",
+      key = "zm_sat_r_mod/mannequin_turret_modifier", stock = "No starting Armor. Only armor available is gold armor from the wall buy.",
+      text = "TEDD tasks are disabled. Armor works normally." },
+    { id = "seed", short = "Mystery Box limited to 2 buys per player", name = "Seed",
+      key = "zm_sat_r_mod/seed_modifier", stock = "Mystery Box is disabled",
+      text = "The Mystery Box works, but each player can only buy from it 2 times. After that it closes for that player." },
+    { id = "fang", short = "Der Wunderfizz is disabled", name = "Spider Fang",
+      key = "zm_sat_r_mod/spider_fang_modifier", stock = "Perks costs at machines never decrease",
+      text = "Perk prices work normally. Der Wunderfizz is disabled." },
+    { id = "gong", short = "No Field Upgrade", name = "Gong",
+      key = "zm_sat_r_mod/gong_modifier", stock = "Field Upgrade starts charged, but can only be charged by full power",
+      text = "Players have no Field Upgrade while this relic is on." },
+    { id = "teddy", short = "Round start delay is cut down by 75%; round-end music plays in full", name = "Teddy Bear",
+      key = "zm_sat_r_mod/teddy_bear_modifier", stock = "Round start delay is cut down by 75%",
+      text = "The delay between rounds is cut down by 75%, and the normal round-end music plays instead of the short one." },
+    { id = "stone", short = "Classic Quick Revive: it revives you (3 times solo, 4 with Emergency Medkit); no self revives, Dying Wish or Equivalent Exchange", name = "Focusing Stone",
+      key = "zm_sat_r_mod/focusing_stone_modifier", stock = "No Self-Revive kits",
+      text = "Classic revive system. Quick Revive revives you 8 seconds after you go down and is lost when used. "
+          .. "Solo: 3 revives per match, 4 with Emergency Medkit. Co-op: 1 revive, only with Emergency Medkit. "
+          .. "Quick Revive can still be bought after that for its other effects. No Self-Revive kits; "
+          .. "Dying Wish and Equivalent Exchange don't work. Solo: Quick Revive works without power and costs 500 (1500 co-op)." },
 }
+
+-- -------------------- AUGMENT TEXT (zm_cursed_optional.gsc, perk changes) --------------------
+-- New names / descriptions of the reworked augments, swapped by the same
+-- cached text hooks as the relics (no timer, no menu scanning).
+-- key = the game's text key; stock = the game's English text (from
+-- tables/data/loaded_strings/eng/eng_global.csv), used to recognise it.
+-- Set a line in AUG_SHOW to false to keep that augment's stock text; keep it
+-- the same as the toggle in zm_cursed_optional.gsc (level.cur_aug_* and level.cursed_opt_perk_changes).
+local AUG_SHOW = {
+    medical_marvel   = true,
+    adrenaline       = true,
+    karmic           = true,
+    slow_death       = true,
+    partial_recovery = true,
+    icu              = true,
+    double_dealer    = true,
+    persistence      = true,
+}
+local AUG_ALL = {
+    { on = "medical_marvel", key = "zm_sat_augment/name_quickrevive_dyingwish", stock = "Dying Wish", short = "Medical Marvel" },
+    { on = "medical_marvel", key = "zm_sat_augment/desc_quickrevive_dyingwish", stock = "On lethal damage, become immune to all damage briefly and keep 1 health. Quick Revive is removed on use. This can be done up to 3 times.", short = "Slightly increases revive and health regeneration speeds." },
+    { on = "adrenaline", key = "zm_sat_augment/desc_quickrevive_adrenalinerush", stock = "Killing a Special or Elite Enemy will immediately start your health regeneration.", short = "Movement speed is increased while regenerating health." },
+    { on = "karmic", key = "zm_sat_augment/desc_quickrevive_karmicreturn", stock = "Reviving an ally heals you to full health.", short = "After reviving or being revived, both players gain increased movement speed and full health." },
+    { on = "slow_death", key = "zm_sat_augment/desc_quickrevive_slowdeath", stock = "Increase your time in last stand.", short = "Bleed out slower. After being revived, gain temporary invisibility to enemies." },
+    { on = "partial_recovery", key = "zm_sat_augment/name_quickrevive_swiftrecovery", stock = "Swift Recovery", short = "Partial Recovery" },
+    { on = "partial_recovery", key = "zm_sat_augment/desc_quickrevive_swiftrecovery", stock = "Reviving an ally increases both of your movement speeds for a short time.", short = "Regain one plate after being revived or reviving a teammate." },
+    { on = "icu", key = "zm_sat_augment/name_juggernog_ironcore", stock = "Iron Core", short = "ICU" },
+    { on = "icu", key = "zm_sat_augment/desc_juggernog_ironcore", stock = "Your health is increased when all of your Armor Plates are broken.", short = "Health regeneration starts faster at lower health." },
+    { on = "double_dealer", key = "zm_sat_augment/desc_doubletap_doubledealer", stock = "Every 4th bullet in your weapon magazine deals double damage.", short = "Every 4th bullet in your weapon magazine deals double damage. Occasionally fire two bullets for the price of one." },
+    { on = "persistence", key = "zm_sat_augment/desc_healingaura_persistence", stock = "Revived players keep all perks on their bleed-out circle.", short = "Allies revived by Healing Aura keep all of their perks." },
+}
+local AUGMENTS = {}
+for _, a in ipairs(AUG_ALL) do
+    a.name = "augment " .. a.on   -- status text uses .name
+    if AUG_SHOW[a.on] then AUGMENTS[#AUGMENTS + 1] = a end
+end
 
 
 -- -------------------- SETUP --------------------
@@ -158,6 +216,24 @@ local function squash(t)
 end
 local byStock = {}
 for _, r in ipairs(RELICS) do byStock[squash(r.stock)] = r end
+for _, a in ipairs(AUGMENTS) do
+    if a.stock then byStock[squash(a.stock)] = a end
+end
+-- Augment text keys, as localize may get them (plain or as the hash value).
+local augByRef = {}
+for _, a in ipairs(AUGMENTS) do
+    local k = string.lower(a.key)
+    augByRef[k] = a
+    augByRef["&" .. k] = a
+    augByRef["&#" .. k] = a
+    local h = hx(a.key)
+    if h ~= nil then pcall(function() augByRef[h] = a end) end
+end
+-- Plain table lookup: no allocation per localize call.
+local function augForRef(ref)
+    if ref == nil or ref ~= ref then return nil end
+    return augByRef[ref]
+end
 
 local cache = {}          -- finished text -> relic or false
 local cacheSize = 0
@@ -207,6 +283,11 @@ local function hookLocalize()
                 local wrapped = function(ref, ...)
                     local out = original(ref, ...)
                     if S.enabled and type(out) == "string" and (not inMatch or MATCH_TEXT >= 1) then
+                        local a = augForRef(ref)
+                        if a then
+                            S.swaps = S.swaps + 1
+                            return a.short
+                        end
                         local r = relicForText(out)
                         if r then
                             S.swaps = S.swaps + 1
@@ -266,6 +347,7 @@ local byIdLookup = {}
 for _, r in ipairs(RELICS) do byIdLookup[r.id] = r end
 local byKey = {}
 for _, r in ipairs(RELICS) do byKey[string.lower(r.key)] = r end
+for _, a in ipairs(AUGMENTS) do byKey[string.lower(a.key)] = a end
 S.relicBundles = 0
 
 -- Rocket: the two Totenreich items get their loot type changed in place
@@ -371,6 +453,12 @@ local RELIC_ASSETS = {
     rocket = { 129756, "zm_sat_mantis_heta_relic" },
     mangler = { 129757, "zm_sat_mantis_sampi_relic" },
     arnie = { 132206, "sat_zm_locust_gamma_cr" },
+    mannequin = { 132624, "sat_zm_hornet_omicron_cr" },
+    seed = { 123184, "sat_zm_ruby_rho_relic" },
+    fang = { 123186, "sat_zm_ruby_tau_relic" },
+    gong = { 123188, "sat_zm_ruby_pi_relic" },
+    teddy = { 102254, "sat_zm_firefly_nu_relic" },
+    stone = { 102257, "sat_zm_firefly_eta_relic" },
 }
 local AH = rawget(_G, "xhashasset") or (type(C) == "table" and C.PushXHashAsset)
 local KEY_LOOTID = hx("lootid")
@@ -391,6 +479,39 @@ local function bundleLoader()
     local f = get(E, "GetScriptBundle")
     if type(f) == "function" then return unwrap(f) end
     return nil
+end
+
+-- v10.0 Rocket: the crafting menu items (purchasemenuitem bundles, from the
+-- dump) of the quest scorestreaks, fetched directly and patched in place.
+-- The hook above only sees bundles the menu loads after this file, so it
+-- could miss them. Glocke, Wunderbarrage, Combat Bow (global + Kowakujo).
+local ROCKET_ITEM_ASSETS = {
+    "0x1a7e01ad8ca75cfe", "0xc76a3c5dedcf4d2",
+    "0x39cde7d33897d348", "0x499ef303c2163852", "0x1a49b9f8cd3ef8ae",
+}
+S.rocketItemsFound = 0
+local function patchRocketItems()
+    if not S.rocketOn or ROCKET_SHOW_TOTENREICH < 1 then return end
+    local loader = bundleLoader()
+    if loader == nil then return end
+    local found = 0
+    for _, hexname in ipairs(ROCKET_ITEM_ASSETS) do
+        local b = nil
+        for _, mk in ipairs({ AH, H }) do
+            if b == nil and type(mk) == "function" then
+                local okH, h = pcall(mk, hexname)
+                if okH and h ~= nil then
+                    local okB, r = pcall(loader, h)
+                    if okB and type(r) == "table" then b = r end
+                end
+            end
+        end
+        if b ~= nil then
+            found = found + 1
+            pcall(adjustBundle, b)
+        end
+    end
+    S.rocketItemsFound = found
 end
 
 local function lootidOf(b)
@@ -838,8 +959,8 @@ local function badgeLines()
     local L = {}
     local types = {}
     for k, v in pairs(S.setterTypes or {}) do types[#types + 1] = k .. " " .. v end
-    L[#L + 1] = "RELIC REBALANCE LUA v3h  |  in match: " .. tostring(inMatch) .. "  |  rocket on: " .. tostring(S.rocketOn)
-        .. "  |  Glocke/Wunderbarrage type swaps: " .. (S.bundleSwaps or 0)
+    L[#L + 1] = "RELIC REBALANCE LUA v10.0  |  in match: " .. tostring(inMatch) .. "  |  rocket on: " .. tostring(S.rocketOn)
+        .. "  |  Glocke/Wunderbarrage type swaps: " .. (S.bundleSwaps or 0) .. ", items found " .. (S.rocketItemsFound or 0) .. "/5"
     L[#L + 1] = "1 relic codes: found " .. S.relicFound .. "/15 (" .. tostring(S.relicLookup) .. "), code type " .. tostring(S.codeType)
         .. ", unique " .. tostring(S.codesOk) .. "  |  self test (Golden Spork code): " .. tostring(S.selfTest)
     L[#L + 1] = "2 subscriber hook: " .. S.subHooks .. " installed, called " .. (S.subCalls or 0) .. "x, setters ran " .. (S.setterCalls or 0)
@@ -1089,6 +1210,7 @@ local function tick()
     local wasOn = S.rocketOn
     S.rocketOn = inMatch and (readRelics():find("rocket", 1, true) ~= nil)
     if wasOn and not S.rocketOn then restoreTypes() end
+    if S.rocketOn and (not wasOn or S.ticks % 300 == 0) then pcall(patchRocketItems) end
     pcall(updateBadge)
     pcall(updateDiag)
 end
