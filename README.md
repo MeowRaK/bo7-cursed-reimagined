@@ -489,7 +489,7 @@ All optional features are in **one file: `scripts/zm_cursed_optional.gsc`**. Ope
 | `level.cursed_opt_builds_pap` | 1 | Zombie Builds = PaP |
 | `level.cursed_opt_oscar` | 1 | Oscar changes (Astra Malorum) |
 | `level.cursed_opt_ww_box_skip` | 1 | Box Wonder Weapon skips its build quest |
-| `level.cursed_opt_no_peeks` | 0 | No More Peeks |
+| `level.cursed_opt_no_peeks` | 1 | No More Peeks |
 
 **Perk & Augment Changes**
 
