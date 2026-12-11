@@ -630,10 +630,9 @@ https://github.com/MeowRaK/bo7-cursed-reimagined-bo3-health
 
 - **MeowRaK** — Cursed Reimagined development, gameplay modifications, feature integration, enemy health scaling adjustments, armor and movement reworks, and Wonder Weapon enhancements.
 - **aspect.of.autumn** (Discord: `@aspect.of.autumn`) — Original Classic Perks mod, including classic perk pricing and Wunderfizz functionality.
-- **@SirKazuto** — Original enemy health scaling system, modified and integrated into Cursed Reimagined.
+- **@SirKazuto** — Original enemy health scaling system, modified and integrated into Cursed Reimagined, and the original Perk Remove mod, built into Cursed Reimagined.
 - **@tomwragg13** — Original Enhanced Full Power mod, providing random Scorestreak rewards.
 - **@landofsunder** (Discord) — Original Relic Rebalance mod, integrated into the Cursed Reimagined Mod Pack.
 - **xrmy** (Discord: `@xrmy7`) — Script that skips the Wonder Weapon build quest when the Wonder Weapon is obtained from the Mystery Box.
-- **Kazuto** — Original Perk Remove mod, built into Cursed Reimagined.
 - **Shlogbobble** (`@azaliak`) — Original "Monkey Bomb & Kazimir in loadout & box" mod, the base of the Vrill Sphere box Monkeys / Kazimirs.
 - **Straight Up Rat** (Discord: `@straightuprat`) — Testing and suggestions.
