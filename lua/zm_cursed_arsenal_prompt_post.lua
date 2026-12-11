@@ -1,13 +1,16 @@
--- Cursed Reimagined - Arsenal prompt text ("Equip random Ammo Mod")
--- Based on zm_perk_remove_post.lua (Perk Remove - Made by Kazuto): same layout,
--- helpers and native UI timer. zm_cursed_reimagined.gsc (v3.9+) puts the text
--- in the dvar cursed_arsenal_prompt while you are at an Arsenal ("" = hidden).
+-- Cursed Reimagined - prompt text for the Arsenal ("Equip random Ammo Mod").
+-- Based on zm_perk_remove_post.lua by Kazuto: same helpers and native UI timer.
+-- The GSC puts the text in dvar cursed_arsenal_prompt (zm_cursed_reimagined.gsc)
+-- while you are at the Arsenal ("" = hidden).
+-- Perk Remove has its own copy: zm_cursed_perk_remove_prompt_post.lua.
 -- Install: Assets/Lua/ui/zm_cursed_arsenal_prompt_post.lua
 -- Position: AR_LEFT / AR_TOP are offsets from screen centre (virtual 1920x1080);
 -- AR_LEFT lines the text up with the left edge of the prompt title ("ARSENAL"),
 -- AR_TOP puts it on the prompt's description line (same as zm_perk_remove_post.lua).
 
 -- -------------------- SETTINGS --------------------
+local USE_NATIVE = true   -- write into the prompt's own description line (false = old overlay)
+-- Overlay only (used if the prompt card can't be found):
 local AR_LEFT  = -62
 local AR_TOP   = 192
 local AR_WIDTH = 300
@@ -105,15 +108,85 @@ local function build(parent)
     S.frame=frame;S.parent=parent;S.text=text
 end
 
+-- -------------------- NATIVE PROMPT LINE --------------------
+-- The Zombies prompt card (widget id "zminteractiveobjectbutton", see
+-- ui/generated/widgets/ingame/zm/sat/zminteractiveobjectbutton.lua) has a
+-- "description" line under the title. The Arsenal hint leaves it empty, so
+-- the text goes straight into it: same spot, font and color as perk
+-- descriptions. Falls back to the overlay below if the card is not found.
+local function alive(element)
+    if element==nil then return false end
+    local ok,parent=pcall(call,element,"getParent")
+    return ok and parent~=nil
+end
+local function findCards(root)
+    local found,stack,seen={}, {root},0
+    while #stack>0 and seen<20000 do
+        local element=table.remove(stack);seen=seen+1
+        if get(element,"id")=="zminteractiveobjectbutton" and get(element,"description") then
+            found[#found+1]=element
+        end
+        local okChild,child=pcall(call,element,"getFirstChild")
+        while okChild and child do
+            stack[#stack+1]=child
+            okChild,child=pcall(call,child,"getNextSibling")
+        end
+    end
+    return found
+end
+local function cards()
+    local list=S.cards
+    local valid=list and #list>0
+    if valid then for _,card in ipairs(list) do if not alive(card) then valid=false;break end end end
+    if not valid and (S.ticks-(S.cardScan or -999))>=30 then
+        S.cardScan=S.ticks
+        local root=displayParent()
+        list=root and findCards(root) or {}
+        S.cards=list
+    end
+    return S.cards or {}
+end
+local function nativeSet(value)
+    local list=cards()
+    if #list==0 then return false end
+    for _,card in ipairs(list) do
+        local desc=get(card,"description")
+        local ok,current=pcall(call,desc,"getText")
+        if not ok or current~=value then pcall(call,desc,"setText",value) end
+    end
+    S.nativeText=value
+    return true
+end
+-- The game's own description for the prompt now on screen (cg.hud.hints.
+-- interactiveObject.description, the value the card's subscriber shows).
+local function stockDescription()
+    local model=get(get(get(get(get(rawget(_G,"_DataSources"),"cg"),"hud"),"hints"),"interactiveObject"),"description")
+    if model==nil then return "" end
+    local ok,value=pcall(call,model,"GetValue",0)
+    if ok and type(value)=="string" then return value end
+    return ""
+end
+-- Leaving the Arsenal: put the game's own description back (usually empty),
+-- whatever the line shows now.
+local function nativeClear()
+    if not S.nativeText then return end
+    local stock=stockDescription()
+    for _,card in ipairs(S.cards or {}) do
+        if alive(card) then pcall(call,get(card,"description"),"setText",stock) end
+    end
+    S.nativeText=nil
+end
+
 -- -------------------- UPDATE --------------------
 local function tick()
     S.ticks=S.ticks+1
-    if not inMatch() then if S.frame then clear() end;return end
+    if not inMatch() then if S.frame then clear() end;S.cards=nil;S.nativeText=nil;return end
 
     local value=read("cursed_arsenal_prompt") or ""
     if value=="" or invoke(get(rawget(_G,"LUI"),"FlowManager"),"IsInStack",H("MPPauseMenu"))==true then
-        hide();return
+        nativeClear();hide();return
     end
+    if USE_NATIVE and nativeSet(value) then hide();return end
     local parent=displayParent()
     if not parent then return end
     if not S.frame or S.parent~=parent then build(parent) end

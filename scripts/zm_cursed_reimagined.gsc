@@ -17,6 +17,8 @@
 //    other enemies use it in rounds 1-10 only.
 //  - Zombie speed: no super sprinters outside boss fights (capped to sprint).
 //  - No armored zombies outside boss fights (spawned as plain zombies).
+//    Both this and "no super sprinters" are off when
+//    level.cursed_opt_stock_zombies = 1 (zm_cursed_optional.gsc).
 //  - Starting loadout: the 1911 and the knife use each player's saved
 //    Zombie Build; no GobbleGums are pre-loaded.
 //  - Classic damage: White 1911 uses BO1 hit-location damage; White knife
@@ -155,6 +157,14 @@ function init()
     // % of box rolls where wall-buy weapons are allowed. 0 = removed,
     // 100 = like any other box weapon.
     level.cursed_box_wall_chance = 0;
+    // 1 = the box never gives a weapon you are already holding (it re-rolls).
+    level.cursed_box_no_dupes = 1;
+    // 1 = add weapons that are in the game but missing from the box pool
+    // (Ballistic Knife + newer guns, see box_extra_names), same chance as
+    // any other box weapon.
+    level.cursed_box_extras = 1;
+    // Debug: 1 = write box extras / duplicate blocks to kronos/cursedlog/box.json.
+    level.cursed_box_debug = 0;
     level thread box_no_wall_weapons();
     level thread bind_armor_walls();
     level thread no_super_sprinters(); // no super sprinters outside boss fights
@@ -164,6 +174,17 @@ function init()
     level.cursed_box_ww_chance = 0;
     // Max copies of the map's Wonder Weapon (on the ground + held).
     level.cursed_box_ww_copies = 4;
+    // 1 = box odds never change with the round: every round uses the first
+    // round entry (rounds 1-5) for Wonder Weapon / legacy / support /
+    // equipment chances. 0 = stock round scaling.
+    level.cursed_box_flat_odds = 1;
+    // Recent box guns (per player): a gun the box gave you can't come again
+    // for your next cursed_box_recent_block buys; for the next
+    // cursed_box_recent_reduce buys after that it is blocked
+    // cursed_box_recent_cut % of the time (50 = half the chance).
+    level.cursed_box_recent_block = 3;
+    level.cursed_box_recent_reduce = 2;
+    level.cursed_box_recent_cut = 50;
     level thread unlock_map_wonder_weapons();
 
     // Zombie attack damage tier hook (see ZOMBIE ATTACK DAMAGE section).
@@ -1825,10 +1846,11 @@ function private arsenal_random_ammo_mod_use( player )
     }
 }
 
+// Deny sound only: the prompt itself already says why (no power, not enough
+// Salvage, weapon can't take Ammo Mods). msg is kept for reading the code.
 function private arsenal_refuse( player, msg )
 {
     player playsoundtoplayer( #"ui_zm_core_purchase_deny", player );
-    player iprintlnbold( msg );
 }
 
 function private arsenal_random_ammo_mod_hint( usable, player )
@@ -2036,12 +2058,58 @@ function private lock_magicbox_green()
     {
         return;
     }
+    // level.cursed_box_flat_odds: the entry with the lowest minround (rounds
+    // 1-5) gives its slice chances to every entry, so the odds never scale.
+    base = undefined;
+    if ( istrue( level.cursed_box_flat_odds ) )
+    {
+        foreach ( s_scale in level.s_magicbox_scaling.magicboxroundscale )
+        {
+            if ( isdefined( s_scale.minround ) && ( !isdefined( base ) || s_scale.minround < base.minround ) )
+            {
+                base = s_scale;
+            }
+        }
+    }
+    if ( isdefined( base ) )
+    {
+        b_ultra = base.ultrachance;
+        b_legacy = base.legacyweaponchance;
+        b_support = base.supportchance;
+        b_equip = base.equipmentchance;
+    }
     foreach ( s_scale in level.s_magicbox_scaling.magicboxroundscale )
     {
         s_scale.rarechance = 0;
         s_scale.epicchance = 0;
         s_scale.legendarychance = -100;
         s_scale.miscchance = 0;
+        if ( isdefined( base ) )
+        {
+            s_scale.ultrachance = b_ultra;
+            s_scale.legacyweaponchance = b_legacy;
+            s_scale.supportchance = b_support;
+            s_scale.equipmentchance = b_equip;
+        }
+    }
+    // Legacy box list (level.var_d46bd3e7f2f3e08e, built in magicbox.gsc
+    // from the map info / box bundle legacy list): written to the box log.
+    if ( isarray( level.var_d46bd3e7f2f3e08e ) )
+    {
+        box_debug( "legacy list: " + level.var_d46bd3e7f2f3e08e.size + " item(s)" );
+        foreach ( e in level.var_d46bd3e7f2f3e08e )
+        {
+            s = getscriptbundle( e );
+            box_debug( "legacy: " + ( isdefined( s ) && isdefined( s.ref ) ? "" + s.ref : "?" ) + ( isdefined( s ) && isdefined( s.baseweapon ) ? " (" + s.baseweapon + ")" : "" ) );
+        }
+    }
+    else
+    {
+        box_debug( "legacy list: none on this map" );
+    }
+    if ( isdefined( base ) )
+    {
+        box_debug( "flat odds: ultra " + ( b_ultra ?? 0 ) + " legacy " + ( b_legacy ?? 0 ) + " support " + ( b_support ?? 0 ) + " equipment " + ( b_equip ?? 0 ) );
     }
 }
 
@@ -2216,17 +2284,39 @@ function private tedd_is_aether_tool( lootid )
     return false;
 }
 
-function private tedd_tier_crystal_ref( n_tier )
+// Item entry (common_cache::cache_additem takes the itemspawnentry name,
+// as CommonItem_SelectFromList returns it) of the tier's Aether Crystal.
+function private tedd_tier_crystal_entry( n_tier )
 {
     if ( n_tier === 1 )
     {
-        return "t10_aethercrystal";
+        return %"itemspawnentry:zm_t10_item_aether_crystal";
     }
     if ( n_tier === 2 )
     {
-        return "t10_aethercrystal2";
+        return %"itemspawnentry:zm_t10_item_aether_crystal_2";
     }
-    return "t10_aethercrystal3";
+    return %"itemspawnentry:zm_t10_item_aether_crystal_3";
+}
+
+// Self revive in a T.E.D.D. chest (only the gold resource slot has it) is
+// replaced by one of the rare scorestreaks of that slot
+// (zm_sat_items_trials_killstreak_rare_droplist, equal weights), so its
+// share goes to rare scorestreaks.
+function private tedd_rare_streak_entry()
+{
+    list = [ %"itemspawnentry:zm_sat_item_killstreak_remote_turret", %"itemspawnentry:zm_sat_item_killstreak_mangler_cannon", %"itemspawnentry:zm_sat_item_killstreak_hand_cannon", %"itemspawnentry:zm_sat_item_killstreak_smart_gun" ];
+    return list[ randomint( list.size ) ];
+}
+
+function private tedd_entry_lootid( entry )
+{
+    b = getscriptbundle( entry );
+    if ( !isdefined( b ) )
+    {
+        return undefined;
+    }
+    return common_item::function_779887309ec71dfe( b );
 }
 
 function private tedd_cache_replace_tools( cache, n_tier )
@@ -2235,32 +2325,29 @@ function private tedd_cache_replace_tools( cache, n_tier )
     {
         return;
     }
-    tool_slots = [];
+    revive_id = tedd_entry_lootid( %"itemspawnentry:zm_sat_item_revive_self_revive" );
+    swaps = [];
     foreach ( index, entry in cache.contents )
     {
-        if ( isdefined( entry ) && tedd_is_aether_tool( entry.lootid ) )
+        if ( !isdefined( entry ) || !isdefined( entry.lootid ) || entry.lootid == 0 )
         {
-            tool_slots[ tool_slots.size ] = index;
+            continue;
+        }
+        if ( tedd_is_aether_tool( entry.lootid ) )
+        {
+            swaps[ swaps.size ] = { #index:index, #entry:tedd_tier_crystal_entry( n_tier ), #what:"Aether Tool -> crystal" };
+        }
+        else if ( isdefined( revive_id ) && entry.lootid === revive_id )
+        {
+            swaps[ swaps.size ] = { #index:index, #entry:tedd_rare_streak_entry(), #what:"Self Revive -> rare scorestreak" };
         }
     }
-    if ( !tool_slots.size )
-    {
-        return;
-    }
-    crystal = undefined;
-    crystal_id = common_item::items_getlootidfromref( tedd_tier_crystal_ref( n_tier ) );
-    if ( isdefined( crystal_id ) )
-    {
-        crystal = common_item_database::function_db2360bc1c33f6f9( crystal_id );
-    }
-    foreach ( index in tool_slots )
+    foreach ( sw in swaps )
     {
         // Same empty-slot shape the stock cache code uses.
-        cache.contents[ index ] = { #quantity:0, #lootid:0 };
-        if ( isdefined( crystal ) )
-        {
-            common_cache::cache_additem( cache, crystal );
-        }
+        cache.contents[ sw.index ] = { #quantity:0, #lootid:0 };
+        n = common_cache::cache_additem( cache, sw.entry );
+        box_debug( "T.E.D.D. chest: " + sw.what + ( istrue( n ) ? "" : " FAILED (slot left empty)" ) );
     }
 }
 
@@ -3079,6 +3166,11 @@ function private lgm_strike( origin, attacker, weapon )
 // priority entry wins. A priority-100 cap entry is added only while the
 // zombie's own winning speed is super_sprint, and removed when it is not or
 // a boss fight is running, so walkers / runners / sprinters are untouched.
+// level.cursed_opt_stock_zombies = 1 (zm_cursed_optional.gsc): treated like a
+// boss fight all the time, so super sprinters and armored zombies are stock.
+// Verified in the BO7 dump (scripts/mp/zm/systems/zm_round_spawning.gsc):
+// clear_aitype_spawn_override() removes the armored -> zombie_base swap, and
+// get_zombie_move_speed_for_round() gives super sprinters from round 40 on.
 // ---------------------------------------------------------------------------
 function private no_super_sprinters()
 {
@@ -3089,7 +3181,7 @@ function private no_super_sprinters()
 
     while ( true )
     {
-        boss = cursed_boss_fight_active();
+        boss = cursed_boss_fight_active() || istrue( level.cursed_opt_stock_zombies );
         // No armored zombies outside boss fights (round spawn override).
         if ( !( level.cursed_armored_state === boss ) && cursed_set_armored_override( !boss ) )
         {
@@ -3683,8 +3775,28 @@ function private box_no_wall_weapons()
             level.cursed_box_accept[ n ] = a;
         }
     }
-    level.cursed_box_n7 = kept;
+    // Weapons in the game but not in the box lists (only those with a green
+    // box item, and not a wall-buy on this map).
+    extras = [];
+    if ( istrue( level.cursed_box_extras ) )
+    {
+        foreach ( n in box_extra_names() )
+        {
+            base = getscriptbundle( hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n ) );
+            green = getscriptbundle( hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n + "_green" ) );
+            if ( arraycontains( walls, n ) || !isdefined( base ) || !isdefined( green ) )
+            {
+                box_debug( "extra skipped: " + n + ( arraycontains( walls, n ) ? " (wall-buy)" : " (no box item)" ) );
+                continue;
+            }
+            extras[ extras.size ] = n;
+            box_debug( "extra added: " + n );
+        }
+    }
+    level.cursed_box_extra_list = extras;
+    level.cursed_box_n7 = kept + extras.size;
     level callback::add( "magicbox_used", &box_wall_roll );
+    level callback::add( "magicbox_item_revealed", &box_recent_add );
     level thread box_bo6_setup();
 
     wait 5;   // let the readout show after the load messages
@@ -3721,6 +3833,275 @@ function private box_wall_roll( params )
             box_limit_roll( key, a );
         }
     }
+    if ( isdefined( params ) )
+    {
+        box_block_held( params.player );
+        box_roll_extra( params );
+    }
+}
+
+// ---------- BOX: NO DUPLICATES + EXTRA WEAPONS ----------
+// Stock setup_magicbox_weapon_array() re-rolls (up to 10 times) any item
+// whose box limit is reached (function_239d5db0d6aabc4c), no matter which
+// list it came from. Right before the roll, every box item the player is
+// holding gets limit 0 here, so it is always re-rolled. box_limit_roll()
+// puts the stock limit back on the next roll.
+// Weapons missing from the box lists are forced in through
+// s_magicbox.forced_magicbox_weapon ("itemspawnentry:" + name): the roll
+// then adds the rarity ("_green", the box is locked green) like any
+// regular weapon. Chance = extras / all box weapons, so each extra has the
+// same share as any other weapon (equal share).
+function private box_extra_names()
+{
+    return [ "me_ballisticknife", "ar_emu", "dm_tasman", "sh_terrier", "sl_carina", "sm_civet", "sm_mammoth", "sm_stoat" ];
+}
+
+function private box_held_ids( player )
+{
+    ids = [];
+    if ( !isplayer( player ) )
+    {
+        return ids;
+    }
+    foreach ( w in player getweaponslistprimaries() )
+    {
+        if ( !isdefined( w ) )
+        {
+            continue;
+        }
+        ids[ ids.size ] = w.basename;
+        ids[ ids.size ] = weapon::getweaponrootname( w );
+    }
+    return ids;
+}
+
+// Base weapon / root / ref of a box item, cached.
+function private box_item_ids( key )
+{
+    if ( !isdefined( level.cursed_box_item_ids ) )
+    {
+        level.cursed_box_item_ids = [];
+    }
+    ids = level.cursed_box_item_ids[ key ];
+    if ( isdefined( ids ) )
+    {
+        return ids;
+    }
+    ids = [];
+    s = getscriptbundle( key );
+    if ( isdefined( s ) )
+    {
+        if ( isdefined( s.baseweapon ) )
+        {
+            ids[ ids.size ] = s.baseweapon;
+            if ( isstring( s.baseweapon ) )
+            {
+                ids[ ids.size ] = weapon::getweaponrootname( s.baseweapon );
+            }
+        }
+        if ( isdefined( s.ref ) )
+        {
+            ids[ ids.size ] = s.ref;
+        }
+    }
+    level.cursed_box_item_ids[ key ] = ids;
+    return ids;
+}
+
+function private box_item_held( key, held )
+{
+    foreach ( id in box_item_ids( key ) )
+    {
+        foreach ( h in held )
+        {
+            if ( id === h )
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function private box_block_held( player )
+{
+    if ( !istrue( level.cursed_box_no_dupes ) || !isdefined( level.a_magicbox_item_limits ) )
+    {
+        return;
+    }
+    held = box_held_ids( player );
+    recent = box_recent_ids( player );
+    if ( !held.size && !recent.size )
+    {
+        return;
+    }
+    keys = [];
+    foreach ( n, a in level.cursed_box_accept )
+    {
+        keys[ keys.size ] = hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n );
+    }
+    if ( isdefined( level.cursed_box_accept6 ) )
+    {
+        foreach ( key, a in level.cursed_box_accept6 )
+        {
+            keys[ keys.size ] = key;
+        }
+    }
+    blocked = 0;
+    recent_blocked = 0;
+    foreach ( key in keys )
+    {
+        if ( !box_item_held( key, held ) )
+        {
+            if ( !box_item_held( key, recent ) )
+            {
+                continue;
+            }
+            recent_blocked++;
+        }
+        if ( !isdefined( level.a_magicbox_item_limits[ key ] ) )
+        {
+            level.a_magicbox_item_limits[ key ] = { #itemmax:0, #spawneditems:[] };
+        }
+        level.a_magicbox_item_limits[ key ].itemmax = 0;
+        blocked++;
+    }
+    box_debug( player.name + ": " + blocked + " weapon(s) blocked for this roll (" + recent_blocked + " recent)" );
+}
+
+function private box_roll_extra( params )
+{
+    list = level.cursed_box_extra_list;
+    box = params.s_magicbox;
+    if ( !isdefined( list ) || !list.size || !isdefined( box ) )
+    {
+        return;
+    }
+    if ( level.zm_bo6_box_mode === 2 )
+    {
+        return;   // Kronos box set to BO6 weapons only
+    }
+    // Another script already forces this roll (Maneki-neko, quest, ...).
+    if ( isdefined( box.forced_magicbox_weapon ) || isdefined( level.forced_magicbox_weapon ) || isdefined( box.var_aef038a20b4915b3 ) || isdefined( level.var_aef038a20b4915b3 ) || isdefined( box.var_1eb327601c5d083f ) || isdefined( level.var_1eb327601c5d083f ) || isdefined( box.forced_magicbox_misc_item ) || isdefined( level.forced_magicbox_misc_item ) || isdefined( box.var_3c704de0975a27cf ) || isdefined( level.var_3c704de0975a27cf ) || isdefined( box.forced_magicbox_equipment ) || isdefined( level.forced_magicbox_equipment ) )
+    {
+        return;
+    }
+    total = level.cursed_box_n7 ?? 0;
+    if ( level.zm_bo6_box_mode === 0 )
+    {
+        total += level.cursed_box_n6 ?? 0;
+    }
+    if ( total <= 0 || randomfloat( total ) >= list.size )
+    {
+        return;
+    }
+    n = list[ randomint( list.size ) ];
+    if ( istrue( level.cursed_box_no_dupes ) && box_item_held( hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n ), box_held_ids( params.player ) ) )
+    {
+        box_debug( "extra " + n + " skipped (held)" );
+        return;
+    }
+    if ( box_item_held( hashcat( %"itemspawnentry:", "zm_sat_item_weapon_" + n ), box_recent_ids( params.player ) ) )
+    {
+        box_debug( "extra " + n + " skipped (recent)" );
+        return;
+    }
+    box.forced_magicbox_weapon = "zm_sat_item_weapon_" + n;
+    box thread box_clear_forced_extra();
+    box_debug( "extra rolled: " + n );
+}
+
+// ---------- BOX: RECENT GUNS ----------
+// "magicbox_item_revealed" (mp/magicbox.gsc, self = the player who used the
+// box, params.itembundle = the rolled item) runs once per buy. The ids of
+// that item (base weapon, root, ref - same as box_item_ids) go to the front
+// of the player's history; only the last block + reduce buys are kept.
+function private box_recent_add( params )
+{
+    if ( !isplayer( self ) || !isdefined( params ) || !isdefined( params.itembundle ) )
+    {
+        return;
+    }
+    s = params.itembundle;
+    ids = [];
+    if ( isdefined( s.baseweapon ) )
+    {
+        ids[ ids.size ] = s.baseweapon;
+        if ( isstring( s.baseweapon ) )
+        {
+            ids[ ids.size ] = weapon::getweaponrootname( s.baseweapon );
+        }
+    }
+    if ( isdefined( s.ref ) )
+    {
+        ids[ ids.size ] = s.ref;
+    }
+    keep = ( level.cursed_box_recent_block ?? 0 ) + ( level.cursed_box_recent_reduce ?? 0 );
+    hist = [ ids ];
+    if ( isdefined( self.cursed_box_recent ) )
+    {
+        foreach ( h in self.cursed_box_recent )
+        {
+            if ( hist.size >= keep )
+            {
+                break;
+            }
+            hist[ hist.size ] = h;
+        }
+    }
+    self.cursed_box_recent = hist;
+    box_debug( self.name + ": box gave " + ( isdefined( s.ref ) ? "" + s.ref : "?" ) + " (history " + hist.size + ")" );
+}
+
+// Ids to block for this roll: the last cursed_box_recent_block buys always,
+// the cursed_box_recent_reduce buys before them each with
+// cursed_box_recent_cut % (rolled once per buy, per roll).
+function private box_recent_ids( player )
+{
+    ids = [];
+    if ( !isplayer( player ) || !isdefined( player.cursed_box_recent ) )
+    {
+        return ids;
+    }
+    block = level.cursed_box_recent_block ?? 0;
+    reduce = level.cursed_box_recent_reduce ?? 0;
+    foreach ( i, h in player.cursed_box_recent )
+    {
+        if ( i >= block + reduce )
+        {
+            break;
+        }
+        if ( i >= block && randomfloat( 100 ) >= ( level.cursed_box_recent_cut ?? 0 ) )
+        {
+            continue;
+        }
+        foreach ( id in h )
+        {
+            ids[ ids.size ] = id;
+        }
+    }
+    return ids;
+}
+
+function private box_clear_forced_extra()
+{
+    waitframe();
+    if ( isdefined( self ) )
+    {
+        self.forced_magicbox_weapon = undefined;
+    }
+}
+
+function private box_debug( text )
+{
+    if ( !istrue( level.cursed_box_debug ) )
+    {
+        return;
+    }
+    level.cursed_box_log_n = ( level.cursed_box_log_n ?? 0 ) + 1;
+    n = level.cursed_box_log_n;
+    nengine_store_set( "cursedlog", "b" + ( n < 10 ? "00" : ( n < 100 ? "0" : "" ) ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "box" );
 }
 
 // One box item for this roll: kept with chance a (stock limit back),

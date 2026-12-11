@@ -6,7 +6,7 @@ A classic-inspired gameplay overhaul for **Call of Duty: Black Ops 7 Zombies**, 
 
 Cursed Reimagined brings back elements of classic Zombies while preserving BO7's modern gameplay systems. It reworks weapon progression, Pack-a-Punch, armor, perks, melee combat, Wonder Weapons, enemy health scaling, Power-Ups, Field Upgrades, and Relics to deliver a more traditional Zombies experience.
 
-> **Latest: v10.0** — New revive system, Mystery Box equal odds (no wall-buys, works with the Kronos BO6 / BO7 / Both box option), fixed Field Upgrade costs, BO3 GobbleGum prices, more Relic reworks, synced round transitions, and a new optional file with perk & augment changes. See [sections 2](#2-mystery-box-overhaul), [13](#13-field-upgrade-recharging), [20](#20-relic-rebalance-integration) and [23–27](#23-revive-system).
+> **Latest: v10.5**: Classic Wunderfizz roll, Perk Remove (by Kazuto) built in, optional perk limit, a new Vulture Aid augment (**Picked Clean**), Mystery Box fixes (no duplicates, no late-game odds creep, repeat-gun cooldown), Vrill Sphere rework, boss fight blessings fix, Rex Infernus fixes and more. See [What's new in v10.5](#whats-new-in-v105).
 
 ## Supported Game Modes
 
@@ -20,16 +20,23 @@ The mod is designed specifically for these three modes and does not intentionall
 
 ## Installation
 
-1. Download **`cursed_reimagined.rar`**.
-2. Extract it inside your **`kronos/mods`** folder.
+**Kronos Workshop (easiest):** find **Cursed Reimagined** in the Kronos launcher's mod library and install it. Updates show up there too.
+
+**Manual:**
+
+1. Download **`cursed_reimagined_v10.5.zip`** from the [latest release](https://github.com/MeowRaK/bo7-cursed-reimagined/releases/latest).
+2. Extract it inside your **`kronos/mods`** folder (you get `kronos/mods/cursed_reimagined`).
 3. Launch the Kronos offline client and start **Cursed**, **Cursed Survival** or **Mister Peeks Mayhem**.
+
+**Optional sounds:** the manual zip has an `extras/Assets/Audio` folder (BO3 Wunderfizz sound, monkey music and voice lines). Copy what you want into **`kronos/Assets/Audio`**. The Workshop version can't include sound files.
 
 **Notes**
 
 - The mod pack already includes **Relic Rebalance**. If you installed Relic Rebalance (or its older `zm_golden_spork_rework.gsc`) on its own before, delete that copy so it doesn't run twice.
+- **Updating from v10.0:** delete the old `cursed_reimagined` folder first, then extract the new one. If you have Kazuto's standalone **Perk Remove** mod or Shlogbobble's **Monkey Bomb & Kazimir** mod, remove them: both are built in now.
 - **Updating from v9.0 or older:** delete the old `cursed_reimagined` folder first. The old optional files (`zm_cursed_augments.gsc`, `zm_builds_pap.gsc`, `zm_oscar.gsc`, `zm_ww_box_skip.gsc`, `zm_no_mrpeeks_eggs.gsc`) are now combined into `zm_cursed_optional.gsc`, and keeping them would run them twice.
 - **Optional features** are switched on or off at the top of `scripts/zm_cursed_optional.gsc` (see [section 27](#27-optional-features)).
-- Keep the `.lua` files from the archive: they provide the custom Arsenal prompt, the Relic Rebalance menu descriptions and the new augment names/descriptions.
+- Keep the `.lua` files from the archive: they provide the custom Arsenal and Perk Remove prompts, the Relic Rebalance menu descriptions and the new augment names/descriptions.
 - **BO3 Health users:** use `zm_cursed_reimagined_bo3c.gsc` instead of `zm_cursed_reimagined.gsc` (see [BO3 Health Compatibility](#bo3-health-compatibility)). Never install both.
 - **Uninstall:** delete the extracted files from `kronos/mods`.
 
@@ -358,7 +365,7 @@ It rebalances Cursed Relics to make their challenges more manageable while keepi
 | Rocket | Scorestreaks cannot be crafted but can still drop as loot. |
 | Power Switch | Equipment changes every round to another item of the same rarity. |
 | Gramophone | Every shot consumes **2 ammo**, but all weapons deal **double damage**. |
-| Vrill Sphere | Only **4 perks** can be purchased from machines. Perk cans and Free Perk rewards can exceed this limit. |
+| Vrill Sphere | The Mystery Box can give a **Cymbal Monkey** or **LT53 Kazimir** (1.25% each per spin, never one you already hold). They can't be crafted, and T.E.D.D. rewards give them half as often. |
 | Stuffed Elephant | Health regeneration delay is set to **3 seconds**. |
 | Valkyrie Helmet | Only **one electric field per round**. |
 | Film Reel | Only **one weapon** can reach maximum Pack-a-Punch. |
@@ -490,6 +497,14 @@ All optional features are in **one file: `scripts/zm_cursed_optional.gsc`**. Ope
 | `level.cursed_opt_oscar` | 1 | Oscar changes (Astra Malorum) |
 | `level.cursed_opt_ww_box_skip` | 1 | Box Wonder Weapon skips its build quest |
 | `level.cursed_opt_no_peeks` | 1 | No More Peeks |
+| `level.cursed_opt_fizz_roll` | 1 | Classic Wunderfizz roll |
+| `level.cursed_opt_perk_remove` | 1 | Perk Remove (by Kazuto) |
+| `level.cursed_pr_confirm` | 1 | Perk Remove asks you to press Use twice |
+| `level.cursed_opt_perk_limit` | 0 | Perk limit (number of bought perks, 0 = off) |
+| `level.cursed_opt_stock_zombies` | 0 | Super sprinters + armored zombies back in normal rounds |
+| `level.cursed_opt_boss_blessings` | 1 | Boss fight blessings fix (turn off once Kronos fixes it) |
+
+Rex Infernus switches are at the top of `scripts/zm_cursed_rex_fixes.gsc`.
 
 **Perk & Augment Changes**
 
@@ -502,10 +517,11 @@ All optional features are in **one file: `scripts/zm_cursed_optional.gsc`**. Ope
 | Quick Revive | **Partial Recovery** *(new, replaces Swift Recovery)* | Regain one plate after being revived or reviving a teammate. |
 | Deadshot Daiquiri | *Base perk* | Removes ADS and scope sway and reduces recoil. |
 | Jugger-Nog | **ICU** *(replaces Iron Core)* | Health regeneration starts faster at lower health. |
-| Double Tap | **Double Dealer** *(buff)* | Keeps every 4th bullet dealing double damage, and occasionally fires a bullet for free. |
+| Double Tap | **Double Dealer** *(buff)* | Keeps every 4th bullet dealing double damage, and **20%** of shots don't use ammo. |
+| Vulture Aid | **Picked Clean** *(new, replaces Armor-matic)* | All ammo pickups refill 50% more for normal guns, Vulture Essence vials are worth double, all Salvage is worth 30% more. Armor-matic is built into Vulture Aid. |
 | Healing Aura | **Persistence** *(buff)* | Players revived by your Healing Aura keep **all** of their perks. |
 
-The new augment names and descriptions are shown by `lua/relic_rebalance_post.lua`. If you turn an augment change off, also set it to `false` in `AUG_SHOW` in that file so the menu shows the stock text.
+The new augment names and descriptions are shown by `lua/zm_cursed_augments_post.lua`. If you turn an augment change off, also set it to `false` in `AUG_SHOW` in that file so the menu shows the stock text.
 
 **Zombie Builds = PaP**
 
@@ -523,6 +539,72 @@ Getting the map's Wonder Weapon from the Mystery Box completes its build quest f
 **No More Peeks** 
 
 Stops the Mister Peeks relic event: no per-round Peeks spawns and no egg rewards.
+
+---
+
+## What's new in v10.5
+
+### Der Wunderfizz: Classic Roll
+
+After you buy, a perk can spins in front of the machine through the perks you don't have, slowing down like the Mystery Box, then stops on your perk.
+
+- Only you can take it. The can slowly turns half a turn: when it gets all the way around, it's gone (no refund).
+- Going down or dying while it rolls cancels it. Other players can't use the machine while it's rolling.
+- Eternal perks work as before.
+- Optional **BO3 Wunderfizz sound**: copy `amb_perk_wunderfizz_purchase_oneshot.ogg` (from the manual zip's `extras`) into `kronos/Assets/Audio`.
+
+### Perk Remove (by Kazuto)
+
+Use the machine of a perk you have to remove it for free and make room for another one. Eternal perks can't be removed and the Wunderfizz isn't affected.
+
+- Press Use once and it asks you to press again within 3 seconds, so you can't remove a perk by accident.
+- Removing Quick Revive also removes its self revive, but it doesn't count as used. Buying Quick Revive again gives it back.
+
+### Perk Limit (optional)
+
+Set your own limit of **bought** perks (machines, Wunderfizz). Free perks (Random Perk, T.E.D.D. rewards, power-ups) don't use a slot. Off by default.
+
+### Mystery Box
+
+- Never gives you a weapon you're already holding (it re-rolls).
+- The Ballistic Knife and newer guns that were never in the box (like the VMP) are now in the pool.
+- Odds no longer go up with rounds: every round uses the round 1-5 odds, so Ray Guns and Wonder Weapons stay as rare late game.
+- A gun the box gives you won't come back for your next 3 buys, and has half the chance on the 2 buys after that.
+
+### Vulture Aid: Picked Clean
+
+Armor-matic is now built into Vulture Aid. Its augment slot is the new major augment **Picked Clean**: all ammo pickups refill 50% more for normal guns, Vulture Essence vials are worth double, and all Salvage is worth 30% more (50 becomes 65). Drop chances, Wonder Weapon ammo and Parting Gift are unchanged.
+
+### T.E.D.D. Task Rewards
+
+- Gold chests no longer give Self Revives. That chance now gives a rare scorestreak (Remote Turret, Mangler Cannon, Hand Cannon or Smart Gun).
+- Aether Tools in reward chests now really turn into that tier's Aether Crystal.
+
+### Vrill Sphere & Druid Stone
+
+Vrill Sphere is reworked (see [section 20](#20-relic-rebalance-integration)). Box Monkeys / Kazimirs are based on Shlogbobble's (@azaliak) "Monkey Bomb & Kazimir in loadout & box" mod. Druid Stone is back to stock for now.
+
+### Boss Fight Blessings Fix
+
+Kronos's last update broke the boss fight blessings (Neptune's power-up, Caltheris' revive blessing, the blessing pedestals). This brings them back. Once Kronos fixes it, set `cursed_opt_boss_blessings` to `0`.
+
+### Super Sprinters + Armored Zombies (optional)
+
+Turn on `cursed_opt_stock_zombies` to get super sprinters and armored zombies back in normal rounds, like the stock game. Off by default.
+
+### Rex Infernus Fixes
+
+All Rex Infernus changes are in `scripts/zm_cursed_rex_fixes.gsc`, each with its own switch:
+
+- **No death barriers:** going out of bounds no longer sends you back; you're only teleported back if you fall out of the map. Grapple freely between areas.
+- **Co-op jungle fix:** non-host players start loading the Wonder Weapon quest's jungle as soon as the fruit step begins.
+
+### Other Changes
+
+- **Deadshot fix:** the sniper scope focus only applies to snipers again. Other weapons aim normally (still no sway, less recoil).
+- **Arsenal & Perk Remove prompts:** their extra text sits on the prompt's own description line.
+- **Cleaner screen:** removed the mod's own pop-up messages where the game's prompts already show it.
+- **Self-Revive** is no longer listed at the crafting table (self revives come from Quick Revive).
 
 ---
 ## BO3 Health Compatibility
@@ -552,4 +634,6 @@ https://github.com/MeowRaK/bo7-cursed-reimagined-bo3-health
 - **@tomwragg13** — Original Enhanced Full Power mod, providing random Scorestreak rewards.
 - **@landofsunder** (Discord) — Original Relic Rebalance mod, integrated into the Cursed Reimagined Mod Pack.
 - **xrmy** (Discord: `@xrmy7`) — Script that skips the Wonder Weapon build quest when the Wonder Weapon is obtained from the Mystery Box.
+- **Kazuto** — Original Perk Remove mod, built into Cursed Reimagined.
+- **Shlogbobble** (`@azaliak`) — Original "Monkey Bomb & Kazimir in loadout & box" mod, the base of the Vrill Sphere box Monkeys / Kazimirs.
 - **Straight Up Rat** (Discord: `@straightuprat`) — Testing and suggestions.

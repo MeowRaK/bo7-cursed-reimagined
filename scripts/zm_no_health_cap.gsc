@@ -1,4 +1,4 @@
-// No Zombie Health Cap v2 - Made by Kazuto
+// No Zombie Health Cap v10.0 - Made by Kazuto
 
 #using scripts\common\callbacks;
 #using scripts\common\system;
@@ -121,7 +121,6 @@ function private zhc_start()
     level.zhc_cache = [];
     waitframe();
     zhc_register();
-    logstring( "[No Zombie Health Cap] Initialized - Made by Kazuto" );
     zhc_stage( "4 health cap removed" );
 
     level thread zhc_keep_registered();
@@ -459,7 +458,6 @@ function private zhc_debug_rounds()
         last_round = round_number;
 
         msg = "Round " + round_number + " - zombie health " + seen + " (spawned as round " + seen_round + ")";
-        logstring( "[No Zombie Health Cap] " + msg );
         nengine_store_set( "zhcmod", "round_" + round_number, msg );
         nengine_store_save( "zhcmod", "stages" );
         if ( isdefined( level.players ) )

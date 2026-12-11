@@ -127,17 +127,13 @@
 //  skipping sat_ww_ruby_zm. This mod charges on "weapon_fired" instead
 //  (every weapon) and replaces the damage modifier with x2.
 //
-// VRILL SPHERE (v10.0, level.rr_vrill_sphere) - the "4 Perk-a-Colas" relic:
-//  - Only perks BOUGHT at a perk machine count toward the 4-perk limit.
-//  - Perk cans (loot item perks) and the Free Perk power-up (and any other
-//    perk you get without buying it) never count: they stack on top, so
-//    you can go past 4, and they are never the perk that gets taken.
-//  - Buying a 5th machine perk still drops your oldest machine perk.
-//  How the game does it (zombie_mode_modifiers.gsc function_de2be231627b8af,
-//  shared func zm_mode_modifiers/hash_6843c64da905f4f8, called from
-//  zombie_perks::give_perk): every perk goes into a list; past the limit the
-//  oldest one in that list is taken. Perk cans counted; free perks only
-//  skipped the list once you were already at 4.
+// VRILL SPHERE (level.rr_vrill_sphere) - the "4 Perk-a-Colas" relic, reworked:
+//  - No perk limit: the relic's limit flag (zombie_mode_modifiers.gsc
+//    function_976a35587fc99fb5 sets level.zm_mode_modifiers.
+//    var_89fa68db4cdb1044) is kept at 0, so zombie_perks never calls the
+//    limit tracker or perk_limit_reached (stock "has every perk" rule only).
+//  - The Monkeys / Kazimirs rework (was Druid Stone): see VRILL SPHERE
+//    REWORK at the end of this file.
 //
 // STUFFED ELEPHANT (v10.0, level.rr_stuffed_elephant) - longer regen delay:
 //  - Health regen now starts 3 seconds after damage instead of ~6.
@@ -310,7 +306,7 @@
 // v10.0: Film Reel: one max-PaP weapon, the rest one level below.
 // v10.0: Valkyrie Helmet: max electric fields per round (v10.0: 1).
 // v10.0: Stuffed Elephant: regen delay 3 s instead of ~6.
-// v10.0: Vrill Sphere: perk cans and Free Perks stack past the 4 limit.
+// Vrill Sphere: no perk limit + Mystery Box Monkeys / Kazimirs (was the Druid Stone rework).
 // v10.0: Gramophone: extra ammo cost on every weapon, double damage.
 // v10.0: Power Switch: equipment only switches within its own rarity.
 // v10.0: Rocket: scorestreaks back in the loot pool, crafting only for
@@ -347,6 +343,8 @@
 #using scripts\mp\laststand;
 #using scripts\mp\perk_machines;
 #using scripts\mp\zm\systems\zm_laststand;
+#using scripts\mp\common\utility\outline;
+#using scripts\mp\magicbox;
 
 #namespace zm_relic_rebalance;
 
@@ -515,8 +513,11 @@ function init()
     // Damage multiplier for everything you deal with the relic on (stock 1.25).
     level.rr_gramo_damage_mult = 2;
 
-    // v10.0 VRILL SPHERE ----------------------
-    // 1 = rework on. 0 = stock Vrill Sphere.
+    // VRILL SPHERE (level.rr_vrill_sphere) -----
+    // 1 = reworked (code: VRILL SPHERE REWORK at the end of this file, was
+    // the Druid Stone rework): no perk limit; the Mystery Box can give Cymbal
+    // Monkeys / LT53 Kazimirs (never one you're holding); they can't be
+    // crafted; T.E.D.D. rewards give them half as often. 0 = stock Vrill Sphere.
     level.rr_vrill_sphere = 1;
 
     // v10.0 STUFFED ELEPHANT ------------------
@@ -617,6 +618,23 @@ function init()
     // Upgrade is removed (and given back on the next spawn if it turns off).
     // 0 = stock Gong (starts charged, only Full Power charges it).
     level.rr_gong = 1;
+
+    // DRUID STONE: stock for now (its rework moved to Vrill Sphere).
+    // Kept at 0 so the relic menu shows the stock text.
+    level.rr_druid_stone = 0;
+    // VRILL SPHERE REWORK values (Monkeys / Kazimirs):
+    // % of box rolls for each (1.25 = 1.25%). -1 = one Wonder Weapon's share.
+    level.cdt_box_monkey = 1.25;
+    level.cdt_box_kazimir = 1.25;
+    // % of Monkeys / Kazimirs left out of T.E.D.D. reward chests (50 = half).
+    level.cdt_tedd_cut = 50;
+    // floating item glow in the box: 3 = Epic (purple)
+    level.cdt_box_rarity = 3;
+    // box entry used under the hood (Shlogbobble's way)
+    level.cdt_box_item = "zm_sat_item_combataxe";
+    // 1 = write what happens to kronos/cursedlog/vrill.json (testing)
+    level.cdt_box_debug = 0;
+    level thread cdt_main();
 
     // v10.0 FOCUSING STONE (level.rr_stone) -----
     // 1 = classic Quick Revive with the relic: Dying Wish / Last Chance off,
@@ -2907,81 +2925,22 @@ function private rr_gramo_debug( text )
 }
 
 // =====================================================================
-// v10.0: VRILL SPHERE  (only machine perks count toward the 4 limit)
+// VRILL SPHERE  (no perk limit; Monkeys / Kazimirs at the end of the file)
 // =====================================================================
 
-// Puts this mod's perk-limit tracker in place of the stock one.
+// Keeps the relic's perk-limit flag off while the rework is on.
 function private rr_vrill_watch()
 {
     level endon( #"game_ended" );
     while ( true )
     {
-        if ( level.rr_vrill_sphere >= 1 )
+        if ( level.rr_vrill_sphere >= 1 && isdefined( level.zm_mode_modifiers ) && istrue( level.zm_mode_modifiers.var_89fa68db4cdb1044 ) )
         {
-            current = undefined;
-            if ( utility::issharedfuncdefined( #"zm_mode_modifiers", #"hash_6843c64da905f4f8" ) )
-            {
-                current = utility::getsharedfunc( #"zm_mode_modifiers", #"hash_6843c64da905f4f8" );
-            }
-            if ( isdefined( current ) && !( current === &rr_vrill_track ) )
-            {
-                utility::registersharedfunc( #"zm_mode_modifiers", #"hash_6843c64da905f4f8", &rr_vrill_track );
-                rr_vrill_debug( "perk cans / free perks no longer count toward the limit" );
-            }
+            level.zm_mode_modifiers.var_89fa68db4cdb1044 = 0;
+            rr_vrill_debug( "perk limit off" );
         }
         wait 1;
     }
-}
-
-// Same signature as the stock tracker. self = player who just got the perk.
-function rr_vrill_track( perk, bought, is_item_perk, is_special_returned )
-{
-    rr_d( "vrill_perk" );
-    mm = level.zm_mode_modifiers;
-    if ( !isdefined( mm ) || !istrue( mm.var_89fa68db4cdb1044 ) || !isdefined( mm.var_ea2b964809851284 ) )
-    {
-        return;
-    }
-    // Perk cans, Free Perk power-ups, any free perk, perks given back after
-    // a revive: never counted, never taken.
-    if ( istrue( is_item_perk ) || !istrue( bought ) || istrue( is_special_returned ) )
-    {
-        rr_vrill_debug( self.name + ": " + perk + " stacks (not counted)" );
-        return;
-    }
-
-    limit = mm.var_ea2b964809851284.perklimitnum ?? 4;
-    if ( !isdefined( self.var_9413068bac411438 ) )
-    {
-        self.var_9413068bac411438 = [];
-    }
-
-    // Forget counted perks the player no longer has (lost when downed...).
-    kept = [];
-    foreach ( p in self.var_9413068bac411438 )
-    {
-        if ( isdefined( p ) && isdefined( self.perks_active ) && arraycontains( self.perks_active, p ) && p != perk )
-        {
-            kept[ kept.size ] = p;
-        }
-    }
-    kept[ kept.size ] = perk;
-
-    // Past the limit: the oldest MACHINE perk goes, like stock.
-    while ( kept.size > limit )
-    {
-        oldest = kept[ 0 ];
-        new_list = [];
-        for ( i = 1; i < kept.size; i++ )
-        {
-            new_list[ new_list.size ] = kept[ i ];
-        }
-        kept = new_list;
-        rr_vrill_debug( self.name + ": over " + limit + " machine perks, losing " + oldest );
-        self utility::callsharedfunc( #"zombie_perks", #"take_perk", oldest );
-        waitframe();
-    }
-    self.var_9413068bac411438 = kept;
 }
 
 function private rr_vrill_debug( text )
@@ -4616,6 +4575,7 @@ function private rr_ui_on( id )
         case "gong": return level.rr_gong;
         case "teddy": return level.rr_teddy;
         case "stone": return level.rr_stone;
+        case "druid": return level.rr_druid_stone;   // stock for now (rework moved to Vrill Sphere)
     }
     return 0;
 }
@@ -4656,6 +4616,7 @@ function private rr_ui_watch()
     rr_ui_add( "gong", #"hash_f3e8a30323baa1f4" );
     rr_ui_add( "teddy", #"hash_d8b0d1a0c6dd54d6" );
     rr_ui_add( "stone", #"no_self_revives" );
+    rr_ui_add( "druid", #"no_bleedout_bar" );
     // v10.0: no text is built while nothing changes. Each check only makes
     // a number (one bit per active rework); the text is built and sent
     // only when that number changes (normally once per match).
@@ -5685,12 +5646,13 @@ function private rr_stone_watch()
         {
             level.func_zm_laststand_alive_check = undefined;
         }
-        if ( stone_on )
+        if ( stone_on || rr_crr_on() )
         {
             // Show the self revive slot (stock relic hides it). The same
             // switch shows Self-Revive in the crafting table, so it's off
-            // while anyone is at a crafting table (crafting it is refused by
-            // the stock relic anyway).
+            // while anyone is at a crafting table: self revives come from
+            // Quick Revive (relic and Cursed revive system), so the crafting
+            // table never lists it (crafting it is refused anyway).
             show = rr_rocket_near_crafting() ? 0 : 1;
             if ( !( level.rr_stone_ui_show === show ) )
             {
@@ -5982,6 +5944,23 @@ function private rr_stone_token( stone_on )
         self.rr_stone_noqr_ms = undefined;
         return;
     }
+    // Druid Stone fix: with Druid Stone (no bleed-out bar) a lethal hit
+    // while holding a self revive does not put you down: the game uses the
+    // self revive for a Dying Wish style save (zombie_augments.gsc damage
+    // hook). That is the Quick Revive revive: it counts and Quick Revive
+    // is lost (before: the self revive was given back, unlimited saves).
+    if ( stone_on && istrue( self.rr_stone_token ) && istrue( level.b_laststand_bleedout_now ) && self laststand::getselfrevivecount() < 1 )
+    {
+        self.rr_stone_qr_used = ( self.rr_stone_qr_used ?? 0 ) + 1;
+        self.rr_stone_token = 0;
+        self.rr_stone_noqr_ms = undefined;
+        if ( level.rr_stone_take_qr >= 1 && self rr_stone_has_qr() )
+        {
+            self utility::callsharedfunc( #"zombie_perks", #"take_perk", "specialty_quickrevive" );
+        }
+        rr_stone_debug( self.name + ": saved by Druid Stone, Quick Revive revive " + self.rr_stone_qr_used + "/" + self rr_stone_max() + " used, Quick Revive taken" );
+        return;
+    }
     want = stone_on && self rr_stone_can_qr();
     if ( want )
     {
@@ -6091,6 +6070,13 @@ function private rr_stone_qr_revive()
             }
         }
     }
+    else if ( istrue( level.b_laststand_bleedout_now ) )
+    {
+        // Druid Stone fix: Druid Stone (no bleed-out bar) makes the game use the
+        // Quick Revive self revive at once. It still counts and Quick Revive
+        // is still lost (before: not counted, so unlimited instant revives).
+        rr_stone_debug( self.name + " got up at once (Druid Stone), Quick Revive revive used" );
+    }
     else
     {
         // A teammate got him up first: this revive is not used.
@@ -6154,6 +6140,19 @@ function private rr_stone_log_revived( params )
         reason = "" + params.reason;
     }
     rr_stone_debug( ( isplayer( self ) ? self.name : "player" ) + " got up, reason: " + reason );
+    // Druid Stone fix, backup: an instant self revive that rr_stone_down
+    // did not see (not reviving yet) still uses the Quick Revive revive.
+    if ( isplayer( self ) && rr_stone_on() && istrue( level.b_laststand_bleedout_now ) && reason == "last_stand_self_revive" && !istrue( self.rr_stone_reviving ) && istrue( self.rr_stone_token ) )
+    {
+        self.rr_stone_qr_used = ( self.rr_stone_qr_used ?? 0 ) + 1;
+        self.rr_stone_token = 0;
+        self laststand::setselfrevivecount( 0 );
+        if ( level.rr_stone_take_qr >= 1 && self rr_stone_has_qr() )
+        {
+            self utility::callsharedfunc( #"zombie_perks", #"take_perk", "specialty_quickrevive" );
+        }
+        rr_stone_debug( self.name + " got up at once (Druid Stone), Quick Revive " + self.rr_stone_qr_used + "/" + self rr_stone_max() + " used" );
+    }
 }
 
 function private rr_stone_log_game_end()
@@ -6301,6 +6300,8 @@ function private rr_crr_player()
     self.n_coop_self_revives = 0;
     if ( !isalive( self ) || istrue( self.inlaststand ) )
     {
+        // Quick Revive lost by going down is not a removal (below).
+        self.rr_crr_had_qr = self rr_stone_has_qr();
         return;
     }
     count = self laststand::getselfrevivecount();
@@ -6338,6 +6339,17 @@ function private rr_crr_player()
     }
     else if ( !has )
     {
+        // Quick Revive lost while up (Perk Remove, ...): its self revive
+        // goes with it, not counted as used; buying Quick Revive again gives
+        // it back. Using the self revive / a Druid Stone save already set
+        // the count to 0 first, and going down is handled above.
+        if ( istrue( self.rr_crr_had_qr ) && istrue( self.rr_crr_held ) && count > 0 )
+        {
+            self laststand::setselfrevivecount( 0 );
+            self.rr_crr_held = 0;
+            count = 0;
+            rr_stone_debug( self.name + ": Quick Revive removed, its self revive removed (not counted, " + ( self.rr_crr_used ?? 0 ) + "/" + self rr_crr_max() + " used)" );
+        }
         self.rr_crr_had_qr = 0;
     }
     if ( count > 0 && !istrue( self.rr_crr_held ) )
@@ -6349,6 +6361,18 @@ function private rr_crr_player()
     else if ( count < 1 && istrue( self.rr_crr_held ) )
     {
         self.rr_crr_held = 0;
+        // Druid Stone fix: a Druid Stone save (lethal hit, no down) used the
+        // self revive: it counts and Quick Revive is lost, like a self revive.
+        if ( istrue( level.b_laststand_bleedout_now ) )
+        {
+            self.rr_crr_used = ( self.rr_crr_used ?? 0 ) + 1;
+            if ( self rr_stone_has_qr() )
+            {
+                self utility::callsharedfunc( #"zombie_perks", #"take_perk", "specialty_quickrevive" );
+            }
+            self.rr_crr_had_qr = 0;
+            rr_stone_debug( self.name + ": saved by Druid Stone, self revive used (" + self.rr_crr_used + "/" + self rr_crr_max() + "), Quick Revive removed" );
+        }
     }
 }
 
@@ -6403,6 +6427,10 @@ function private rr_crr_item_spawn( params )
 // Crafting table filter (same signature as the stock one): no self revive.
 function rr_crr_craft_filter( s_item, current_response )
 {
+    if ( cdt_craft_blocked( s_item ) )
+    {
+        return false;
+    }
     if ( rr_crr_on() && isdefined( s_item ) && isdefined( s_item.itemref ) && getxhashasset( s_item.itemref ) == %"equip_self_revive" )
     {
         return false;
@@ -6547,4 +6575,1020 @@ function private rr_crr_qr_return()
         self utility::callsharedfunc( #"loot_perks", #"give_perk", "specialty_quickrevive", 1 );
     }
     rr_stone_debug( self.name + ": revived by Equivalent Exchange (" + ( self.numlastchancerevives ?? 0 ) + "/3), Quick Revive " + self rr_stone_has_qr() );
+}
+
+// ============================================================================
+//  VRILL SPHERE REWORK (was the Druid Stone rework, zm_druid_tacticals.gsc)
+//
+//  Cymbal Monkey / LT53 Kazimir in the Mystery Box: made by Shlogbobble
+//  (@azaliak), "Monkey Bomb & Kazimir in loadout & box" (zm_tactical_unlock
+//  v20). Only its box part is used here (the loadout part is not), changed
+//  for the Vrill Sphere relic. Don't run the original script at the same time.
+//
+//  Vrill Sphere relic (modifier perk_limit_wrapped), reworked (the perk
+//  limit is turned off in rr_vrill_watch, VRILL SPHERE above):
+//   - The Mystery Box can give a Cymbal Monkey or an LT53 Kazimir (each with
+//     one Wonder Weapon's share of a roll, like Shlogbobble's default).
+//     Not while you already hold that one, even if it's not full: holding
+//     Monkeys, the box never gives Monkeys (it rolls a normal weapon).
+//   - T.E.D.D. task reward chests: Monkeys and Kazimirs show up half as
+//     often. The chest fills its slots through common_cache::cache_additem,
+//     which asks callback hash_8e2728470d1fa87a (response type 1: false =
+//     item left out) for every item; here every other Monkey / Kazimir is
+//     left out. Same for the other reward caches that fill this way (vault).
+// ============================================================================
+
+function cdt_relic_on()
+{
+    return cdt_rework_on() && isdefined( level.zm_relic_modifiers ) && isdefined( level.zm_relic_modifiers[ #"perk_limit_wrapped" ] );
+}
+
+// the toggle lives in zm_relic_rebalance.gsc (set in its init); on if that
+// file isn't there
+function cdt_rework_on()
+{
+    return ( level.rr_vrill_sphere ?? 1 ) >= 1;
+}
+
+function cdt_debug( text )
+{
+    if ( !istrue( level.cdt_box_debug ) )
+    {
+        return;
+    }
+
+    level.cdt_log_n = ( level.cdt_log_n ?? 0 ) + 1;
+    n = level.cdt_log_n;
+    nengine_store_set( "cursedlog", "d" + ( n < 10 ? "00" : ( n < 100 ? "0" : "" ) ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "vrill" );
+}
+
+function cdt_main()
+{
+    level endon( #"game_ended" );
+
+    for ( i = 0; i < 1200 && !isdefined( level.mapname ); i++ )
+    {
+        waitframe();
+    }
+
+    if ( !isdefined( level.mapname ) || getsubstr( level.mapname, 0, 7 ) != "zm_sat_" )
+    {
+        return;
+    }
+
+    level thread cdt_announce();
+    level callback::add( #"hash_8e2728470d1fa87a", &cdt_cache_item_allowed );
+    magicbox::function_1b154b89e87377fa( &cdt_box_roll );
+    level thread cdt_item_hook();
+    level thread cdt_craft_watch();
+}
+
+// ---------- log once the relic is on ----------
+function cdt_announce()
+{
+    level endon( #"game_ended" );
+    while ( !cdt_relic_on() )
+    {
+        wait 1;
+    }
+    cdt_debug( "Vrill Sphere on: Monkeys / Kazimirs in the box, perk limit off" );
+}
+
+// ---------- T.E.D.D. reward chests: half the Monkeys / Kazimirs ----------
+function cdt_cache_item_allowed( params )
+{
+    if ( !cdt_relic_on() || !isdefined( params ) || !isdefined( params.itembundle ) || !isdefined( params.itembundle.ref ) )
+    {
+        return true;
+    }
+
+    r = "" + params.itembundle.ref;
+
+    if ( r != "equip_monkey_bomb" && r != "equip_blackhole_bomb" )
+    {
+        return true;
+    }
+
+    if ( randomint( 100 ) < level.cdt_tedd_cut )
+    {
+        cdt_debug( "reward chest: " + r + " left out" );
+        return false;
+    }
+
+    return true;
+}
+
+// ---------- box roll ----------
+// You hold this tactical with ammo left?
+function cdt_holds( player, ref )
+{
+    if ( !isplayer( player ) )
+    {
+        return 0;
+    }
+
+    cur = player equipment_mp::getcurrentequipment( "secondary" );
+
+    if ( !isdefined( cur ) || ( "" + cur ) != ref )
+    {
+        return 0;
+    }
+
+    have = player equipment_mp::getequipmentslotammo( "secondary" );
+    return !isdefined( have ) || have > 0;
+}
+
+// the box's roll override (self = the box)
+function cdt_box_roll( player, str_override_rarity, var_4b076b5c2a1741db )
+{
+    if ( !cdt_relic_on() )
+    {
+        return undefined;
+    }
+
+    // another mod / script already took this roll
+    if ( isdefined( self.var_63e8ca608d91f693 ) || isdefined( self.forced_magicbox_weapon ) || isdefined( level.forced_magicbox_weapon ) || isdefined( self.var_aef038a20b4915b3 ) || isdefined( level.var_aef038a20b4915b3 ) )
+    {
+        return undefined;
+    }
+
+    r = randomfloat( 100 );
+    m = cdt_box_odds( level.cdt_box_monkey );
+    k = cdt_box_odds( level.cdt_box_kazimir );
+    ref = undefined;
+
+    if ( r < m )
+    {
+        ref = "equip_monkey_bomb";
+    }
+    else if ( r < m + k )
+    {
+        ref = "equip_blackhole_bomb";
+    }
+
+    if ( !isdefined( ref ) )
+    {
+        return undefined;
+    }
+
+    // already holding that one (even if not full): a normal roll instead
+    if ( cdt_holds( player, ref ) )
+    {
+        cdt_debug( "box: " + ref + " rolled but " + player.name + " holds it: normal roll" );
+        return undefined;
+    }
+
+    if ( isdefined( level.cdt_box_live ) )
+    {
+        cdt_box_remove( level.cdt_box_live );
+    }
+
+    level.cdt_box_log = "";
+    cdt_debug( "box: " + ref + " for " + ( isplayer( player ) ? player.name : "?" ) );
+    self.var_63e8ca608d91f693 = level.cdt_box_item;
+    setdvar( @"hash_6965cd369482e004", "0" ); // the box's plain-model way
+    level.cdt_box_mode_set = 1;
+    self thread cdt_box_show( ref );
+    return undefined;
+}
+
+function cdt_box_wonder_count()
+{
+    if ( isdefined( level.cdt_box_wonders ) )
+    {
+        return level.cdt_box_wonders;
+    }
+
+    n = 0;
+
+    if ( isdefined( level.var_8b6bf63f61fe01f9 ) )
+    {
+        b = getscriptbundle( level.var_8b6bf63f61fe01f9 );
+
+        if ( isdefined( b ) && isarray( b.itementries ) )
+        {
+            foreach ( e in b.itementries )
+            {
+                if ( isdefined( e.weight ) && e.weight > 0 )
+                {
+                    n++;
+                }
+            }
+        }
+    }
+
+    if ( n < 1 )
+    {
+        n = 1;
+    }
+
+    level.cdt_box_wonders = n;
+    return n;
+}
+
+function cdt_box_wonder_pct()
+{
+    if ( !isdefined( level.s_magicbox_scaling ) )
+    {
+        return 0;
+    }
+
+    // mp/magicbox.gsc reads the round table as magicboxroundscale; the
+    // original mod's field name is kept as a fallback.
+    rows = level.s_magicbox_scaling.magicboxroundscale;
+
+    if ( !isdefined( rows ) )
+    {
+        rows = level.s_magicbox_scaling.var_e706c54ff9d8cadc;
+    }
+
+    if ( !isdefined( rows ) )
+    {
+        return 0;
+    }
+
+    n_round = 1;
+
+    if ( isdefined( level.round_number ) )
+    {
+        n_round = level.round_number;
+    }
+
+    foreach ( sc in rows )
+    {
+        if ( isdefined( sc.minround ) && isdefined( sc.maxround ) && n_round >= sc.minround && n_round <= sc.maxround )
+        {
+            if ( isdefined( sc.ultrachance ) )
+            {
+                return sc.ultrachance;
+            }
+
+            return 0;
+        }
+    }
+
+    return 0;
+}
+
+// % chance for one item; -1 = one wonder weapon's share
+function cdt_box_odds( pct )
+{
+    if ( pct >= 0 )
+    {
+        return pct;
+    }
+
+    return cdt_box_wonder_pct() / ( cdt_box_wonder_count() + 1 );
+}
+
+function cdt_box_show( ref )
+{
+    token = gettime();
+    self.cdt_box_token = token;
+    holder = undefined;
+
+    for ( i = 0; i < 400; i++ )
+    {
+        waitframe();
+
+        if ( self.cdt_box_token != token )
+        {
+            return;
+        }
+
+        if ( isdefined( self.mdl_current_weapon ) && isdefined( self.mdl_current_weapon.interact ) && isdefined( self.mdl_current_weapon.var_9ff2f93ccbf71b93 ) )
+        {
+            holder = self.mdl_current_weapon;
+            break;
+        }
+    }
+
+    self.var_63e8ca608d91f693 = undefined;
+
+    if ( istrue( level.cdt_box_mode_set ) )
+    {
+        setdvar( @"hash_6965cd369482e004", "1" );
+        level.cdt_box_mode_set = undefined;
+    }
+
+    if ( !isdefined( holder ) || holder.var_9ff2f93ccbf71b93.ref != "equip_combataxe" )
+    {
+        return;
+    }
+
+    holder.str_weapon_rarity = "epic";
+    display = holder cdt_box_display( ref );
+
+    if ( !isdefined( display ) )
+    {
+        return; // (the box's own Combat Axe stays: nothing lost)
+    }
+
+    holder thread cdt_box_hide_prompt();
+    holder thread cdt_box_outline();
+
+    if ( isdefined( self.mdl_magicbox ) )
+    {
+        self.mdl_magicbox setscriptablepartstate( "base", "opened_epic" );
+    }
+
+    // until it's taken, the box closes, times out or is rolled again (the
+    // box reuses its floating model, so it isn't enough to wait for that)
+    level.cdt_box_live = display;
+
+    // the game's own melee handling for the box (magicbox.gsc
+    // function_80fa7b4228afb948), in the mode it uses by default, looks for
+    // the box's own item, which this plain-model way doesn't have, and the
+    // error stops the box from closing. Its other mode only shares the box,
+    // so it's used while this item shows; ours does the drop and closing.
+    level.cdt_melee_dvar_set = 1;
+    setdvar( @"hash_9ad1473010eec536", "0" );
+    setdvar( @"hash_6965cd369482e004", "0" ); // its share code reads this too (plain model)
+    level thread cdt_box_restore_melee( self, holder );
+
+    for ( i = 0; i < 300; i++ )
+    {
+        wait 0.1;
+
+        if ( !isdefined( display ) || istrue( display.cdt_taken ) )
+        {
+            break;
+        }
+
+        if ( !isdefined( holder ) || !isdefined( holder.interact ) || self.cdt_box_token != token )
+        {
+            break;
+        }
+
+        if ( !isdefined( self.mdl_current_weapon ) || self.mdl_current_weapon != holder )
+        {
+            break;
+        }
+
+        // meleeing the box drops it on the floor (the box's melee share)
+        if ( holder cdt_box_melee_check( self ) )
+        {
+            cdt_box_say( "melee seen" );
+            holder cdt_box_melee_drop( self, display, ref );
+            return; // the drop decides what happens to the floating one
+        }
+
+        // the melee hit the floating item itself and knocked it down: it
+        // becomes the dropped one (on the floor, anyone can take it) and the
+        // box closes
+        if ( display.origin[ 2 ] < holder.origin[ 2 ] - 24 )
+        {
+            cdt_box_say( "item knocked down" );
+            display.cdt_box_display = undefined;
+            display.cdt_kept = 1;
+            display.cdt_fullstock = 1;
+            self.var_4da360839b7baec4 = 1;
+            level thread cdt_box_close( holder );
+            display thread common_item::items_scriptable_waitandcleanup( 30 );
+            break;
+        }
+    }
+
+    cdt_box_remove( display );
+}
+
+// put the game's melee handling back once this box item is done
+function cdt_box_restore_melee( box, holder )
+{
+    for ( i = 0; i < 400; i++ )
+    {
+        if ( !isdefined( holder ) || !isdefined( holder.interact ) || !isdefined( box.mdl_current_weapon ) || box.mdl_current_weapon != holder )
+        {
+            break;
+        }
+
+        wait 0.1;
+    }
+
+    if ( istrue( level.cdt_melee_dvar_set ) )
+    {
+        level.cdt_melee_dvar_set = undefined;
+        setdvar( @"hash_9ad1473010eec536", "1" );
+        setdvar( @"hash_6965cd369482e004", "1" );
+    }
+}
+
+// self = the box's floating model. The player who rolled the box meleed it,
+// close and facing it (magicbox.gsc function_80fa7b4228afb948)?
+function cdt_box_melee_check( box )
+{
+    roller = box.var_37f3a4cd8252c9f0;
+
+    if ( !isplayer( roller ) || istrue( roller.var_432159241a2f9367 ) )
+    {
+        return 0;
+    }
+
+    if ( !( roller ismeleeing() || istrue( roller.var_23c08b8d00196b63 ) ) )
+    {
+        return 0;
+    }
+
+    // ~100 units (the box's own check uses 48, measured from its floating
+    // item, which is usually further than that from where you stand)
+    if ( distance2dsquared( roller.origin, self.origin ) >= 10000 )
+    {
+        return 0;
+    }
+
+    return utility::within_fov( roller.origin, roller.angles, self.origin, cos( 70 ) );
+}
+
+// drop it on the floor in front of the box like the box's own items
+// (magicbox.gsc function_d6cb29bad3ee9a9): anyone can take it, it's cleaned
+// up after 30 s, and the box closes
+function cdt_box_melee_drop( box, display, ref )
+{
+    // stop the floating one being taken while it drops
+    if ( isdefined( display ) )
+    {
+        display.cdt_dead = 1;
+    }
+
+    box.var_4da360839b7baec4 = 1; // shared, like the box's melee share
+
+    // the dropped one, where the box drops its own items (worked out from
+    // the floating model before it goes), then the box closes
+    level cdt_box_melee_spawn( box, self, display, ref );
+    level thread cdt_box_close( self );
+}
+
+function cdt_box_melee_spawn( box, holder, display, ref )
+{
+    dropped = undefined;
+    how = "";
+    roller = box.var_37f3a4cd8252c9f0;
+    boxopts = magicbox::function_535a73eae8edf8b7( roller, holder, box );
+
+    // the spot on the floor in front of the box the game picked
+    pos = undefined;
+    ang = ( 0, 0, 0 );
+
+    if ( isdefined( boxopts ) && isdefined( boxopts.baseorigin ) )
+    {
+        pos = boxopts.baseorigin;
+
+        if ( isdefined( boxopts.baseangles ) )
+        {
+            ang = boxopts.baseangles;
+        }
+    }
+    else if ( isdefined( box.origin ) )
+    {
+        pos = box.origin + anglestoforward( box.angles + ( 0, 90, 0 ) ) * 60;
+    }
+
+    // ONE drop only. (Trying another way when the first "failed" made two:
+    // the first one had spawned anyway, so a second landed beside the box.)
+    // Spawned the way the box drops its own items (function_d6cb29bad3ee9a9),
+    // which hands back the item it made.
+    spawnoptions = boxopts;
+    how = "box drop spot";
+
+    if ( !isdefined( spawnoptions ) && isdefined( pos ) )
+    {
+        spawnoptions = common_item::items_initspawnoptions_spawnfromposition( pos, ang );
+        how = "in front of the box";
+    }
+
+    if ( isdefined( spawnoptions ) )
+    {
+        spawnoptions.var_90cdc5dbcd319e5d = 1;
+        spawnoptions.rarity = level.cdt_box_rarity;
+        bundle = common_item::function_cf68ad18114498b2( ref );
+
+        if ( isdefined( bundle ) )
+        {
+            dropped = common_item::function_61c2c0251e742ffd( bundle, undefined, spawnoptions );
+        }
+        else
+        {
+            dropped = common_item::function_325e28c0fb65c36a( ref, 1, spawnoptions );
+        }
+
+        if ( isdefined( dropped ) && isarray( dropped ) )
+        {
+            dropped = dropped[ 0 ];
+        }
+    }
+
+    if ( !isdefined( dropped ) && isdefined( spawnoptions ) )
+    {
+        // it may still have spawned without handing it back: don't make a
+        // second one; the floating one goes either way
+        cdt_box_say( "drop gave nothing back (" + how + ")" );
+        cdt_box_remove( display );
+        return;
+    }
+
+    if ( isdefined( dropped ) )
+    {
+        cdt_box_say( "dropped (" + how + ")" );
+        dropped.cdt_fullstock = 1; // taking it gives a full stock too
+        dropped.cdt_ref = ref;
+        cdt_box_remove( display ); // the floating one goes
+        dropped thread common_item::items_scriptable_waitandcleanup( 30 );
+        return;
+    }
+
+    // nothing worked: the floating one stays takeable where it is
+    cdt_box_say( "drop failed: the floating one stays (still takeable)" );
+
+    if ( isdefined( display ) )
+    {
+        display.cdt_dead = undefined;
+        display.cdt_box_display = undefined;
+        display.cdt_kept = 1;
+        display.cdt_fullstock = 1;
+        display thread common_item::items_scriptable_waitandcleanup( 30 );
+    }
+}
+
+// Close the box the way its own plain-model
+// pick-up does (magicbox.gsc function_f289ba80c654e2e1): delete the floating
+// model and its prompt. The box is waiting on that prompt; it being deleted
+// ends the wait as "taken" and the box closes and cleans up normally.
+function cdt_box_close( holder )
+{
+    if ( !isdefined( holder ) )
+    {
+        return;
+    }
+
+    box = holder.var_349a0723ed9ac19c;
+    cdt_box_say( "close: prompt " + isdefined( holder.interact ) + " open " + cdt_box_open( box ) );
+
+    // the floating item goes with the box (never let it go loose: un-parented
+    // it fell beside the box as an extra one)
+    live = level.cdt_box_live;
+
+    if ( isdefined( live ) && !istrue( live.cdt_kept ) )
+    {
+        cdt_box_remove( live );
+    }
+
+    prompt = holder.interact;
+
+    if ( isdefined( prompt ) )
+    {
+        prompt delete();
+    }
+
+    if ( isdefined( holder ) )
+    {
+        holder delete();
+    }
+
+    // still there a moment later: remove it again
+    wait 0.1;
+
+    if ( isdefined( live ) && !istrue( live.cdt_kept ) && !istrue( live.cdt_taken ) )
+    {
+        cdt_box_say( "floating one still there: removing" );
+        common_item::function_869d7676e359a627( live, 0 );
+    }
+
+    for ( i = 0; i < 50; i++ )
+    {
+        if ( !isdefined( box ) || !istrue( cdt_box_open_flag( box ) ) )
+        {
+            cdt_box_say( "closed " + ( i * 0.1 ) + "s" );
+            return;
+        }
+
+        wait 0.1;
+    }
+
+    cdt_box_say( "still open 5s: open " + cdt_box_open( box ) );
+}
+
+function cdt_box_open_flag( box )
+{
+    if ( !isdefined( box ) || !isdefined( box.mdl_magicbox ) || !isdefined( box.mdl_magicbox.interact ) )
+    {
+        return 0;
+    }
+
+    return istrue( box.mdl_magicbox.interact.b_opened_magicbox );
+}
+
+function cdt_box_open( box )
+{
+    if ( !isdefined( box ) || !isdefined( box.mdl_magicbox ) || !isdefined( box.mdl_magicbox.interact ) )
+    {
+        return "?";
+    }
+
+    return "" + istrue( box.mdl_magicbox.interact.b_opened_magicbox );
+}
+
+// each step goes to the log file (no on-screen text)
+function cdt_box_say( text )
+{
+    cdt_debug( "box: " + text );
+}
+
+// a full stock of the item: its own capacity, without Mule Kick's Fully
+// Equipped (never lowers what you already have)
+function cdt_full_stock( ref )
+{
+    self endon( #"disconnect" );
+    waitframe();
+    waitframe();
+
+    if ( !isdefined( ref ) )
+    {
+        return;
+    }
+
+    cur = equipment_mp::getcurrentequipment( "secondary" );
+
+    if ( !isdefined( cur ) || ( "" + cur ) != ref )
+    {
+        return;
+    }
+
+    base = undefined;
+    bundle = common_item::function_cf68ad18114498b2( ref );
+
+    if ( isdefined( bundle ) )
+    {
+        base = common_item::function_5f3f8e423378acd6( bundle );
+    }
+
+    if ( !isdefined( base ) || base < 1 )
+    {
+        base = equipment_mp::getequipmentmaxammo( ref );
+    }
+
+    if ( !isdefined( base ) || base < 1 )
+    {
+        return;
+    }
+
+    have = equipment_mp::getequipmentslotammo( "secondary" );
+
+    if ( isdefined( have ) && have >= base )
+    {
+        return;
+    }
+
+    equipment_mp::setequipmentammo( ref, base );
+}
+
+// remove a floating box item that wasn't taken (and make sure it can't be)
+function cdt_box_remove( display )
+{
+    if ( !isdefined( display ) || istrue( display.cdt_taken ) )
+    {
+        return;
+    }
+
+    if ( istrue( display.cdt_removed ) || istrue( display.cdt_kept ) )
+    {
+        return;
+    }
+
+    display.cdt_dead = 1;
+    display.cdt_removed = 1;
+    common_item::function_869d7676e359a627( display, 0 );
+}
+
+// self = the box's floating model
+function cdt_box_display( ref )
+{
+    item = undefined;
+
+    for ( attempt = 0; attempt < 2 && !isdefined( item ); attempt++ )
+    {
+        if ( attempt == 0 )
+        {
+            spawnoptions = common_item::function_bc5ff2958b71a708( self.origin, self.angles );
+        }
+        else
+        {
+            spawnoptions = common_item::items_initspawnoptions_spawnfromposition( self.origin, self.angles );
+            spawnoptions.var_9161cf0784b6951d = 1;
+            spawnoptions.var_8d4f327170228364 = 1;
+            spawnoptions.var_23d3495c57d61bdf = 1;
+            spawnoptions.var_90cdc5dbcd319e5d = 1;
+        }
+
+        spawnoptions.var_f35b5b18b029c493 = 0;          // not stuck to what's under it
+        spawnoptions.var_fd47e835523b473f = 1;          // removed by us when the box closes
+        spawnoptions.rarity = level.cdt_box_rarity;
+        item = common_item::function_325e28c0fb65c36a( ref, 1, spawnoptions );
+
+        if ( isdefined( item ) && isarray( item ) )
+        {
+            if ( item.size > 0 )
+            {
+                item = item[ 0 ];
+            }
+            else
+            {
+                item = undefined;
+            }
+        }
+    }
+
+    if ( !isdefined( item ) )
+    {
+        cdt_debug( "box: " + ref + " item could not spawn" );
+        return undefined;
+    }
+
+    item.cdt_box_display = 1;
+    item.cdt_box_holder = self;
+    item.cdt_ref = ref;
+    item utility::scriptable_clearparententity();
+    item utility::scriptable_setparententity( self );
+    return item;
+}
+
+// self = the box's floating model: the box turns its grey prompt on for the
+// roller (up to ~5 s after the reveal), so keep it off a while
+function cdt_box_hide_prompt()
+{
+    for ( i = 0; i < 40 && isdefined( self ); i++ )
+    {
+        if ( isdefined( self.interact ) )
+        {
+            self.interact disableplayeruseforallplayers();
+        }
+
+        wait 0.2;
+    }
+}
+
+function cdt_box_outline()
+{
+    if ( isdefined( self.n_outline_id ) )
+    {
+        outline::outlinedisable( self.n_outline_id, self );
+        self.n_outline_id = undefined;
+    }
+
+    self.n_outline_id = outline::outlineenableforall( self, "outline_depth_purple", "level_script" );
+}
+
+// taking the floating item: the game's own tactical pick-up, then the box
+// closes; never picked up just by walking near it
+function cdt_item_hook()
+{
+    level endon( #"game_ended" );
+
+    for ( i = 0; i < 120; i++ )
+    {
+        if ( isdefined( level.commonitem ) && isdefined( level.commonitem.itemcallbacks ) && isdefined( level.commonitem.itemcallbacks[ "tactical" ] ) && isdefined( level.commonitem.itemcallbacks[ "tactical" ].funcs ) && isdefined( level.commonitem.itemcallbacks[ "tactical" ].funcs[ #"use" ] ) )
+        {
+            f = level.commonitem.itemcallbacks[ "tactical" ].funcs[ #"use" ];
+
+            if ( f != &cdt_tactical_use )
+            {
+                level.cdt_tactical_use = f;
+                level.commonitem.itemcallbacks[ "tactical" ].funcs[ #"use" ] = &cdt_tactical_use;
+            }
+
+            g = level.commonitem.itemcallbacks[ "tactical" ].funcs[ #"canautouse" ];
+
+            if ( isdefined( g ) && g != &cdt_tactical_canautouse )
+            {
+                level.cdt_tactical_canautouse = g;
+                level.commonitem.itemcallbacks[ "tactical" ].funcs[ #"canautouse" ] = &cdt_tactical_canautouse;
+            }
+
+            return;
+        }
+
+        wait 1;
+    }
+}
+
+function cdt_tactical_canautouse( itembundle, item, autouse, allowswap )
+{
+    if ( isdefined( item ) && istrue( item.cdt_box_display ) )
+    {
+        return 0;
+    }
+
+    return self [[ level.cdt_tactical_canautouse ]]( itembundle, item, autouse, allowswap );
+}
+
+function cdt_tactical_use( itembundle, item, autouse, spawnoptions )
+{
+    if ( isdefined( item ) && istrue( item.cdt_box_display ) )
+    {
+        if ( istrue( autouse ) || istrue( item.cdt_taken ) )
+        {
+            return 1; // left where it is
+        }
+
+        holder = item.cdt_box_holder;
+
+        // a leftover from a box that already closed: nothing to take
+        if ( istrue( item.cdt_dead ) || !isdefined( holder ) || !isdefined( holder.interact ) )
+        {
+            level thread cdt_box_remove( item );
+            return 1;
+        }
+
+        // only the player who rolled the box (unless the box is shared)
+        if ( isdefined( holder ) && isdefined( holder.var_349a0723ed9ac19c ) )
+        {
+            box = holder.var_349a0723ed9ac19c;
+
+            if ( isplayer( box.var_37f3a4cd8252c9f0 ) && !istrue( box.var_4da360839b7baec4 ) && self != box.var_37f3a4cd8252c9f0 )
+            {
+                return 1;
+            }
+        }
+
+        // holding the same item already: drop yours, take this one
+        if ( self cdt_swap_same( cdt_item_ref( item, itembundle ) ) )
+        {
+            item.cdt_taken = 1; // returning 0 = nothing left: the game removes it
+
+            if ( isdefined( holder ) && isdefined( holder.interact ) )
+            {
+                holder.interact notify( #"picked_up_weapon" );
+            }
+
+            return 0;
+        }
+
+        // the game's normal tactical pick-up first (gives it, drops your old
+        // one). It returns how much is left: if you couldn't take it (e.g.
+        // already full of Kazimirs) it stays in the box and the box stays open.
+        left = 0;
+
+        if ( isdefined( level.cdt_tactical_use ) )
+        {
+            left = self [[ level.cdt_tactical_use ]]( itembundle, item, autouse, spawnoptions );
+        }
+
+        if ( isdefined( left ) && left > 0 )
+        {
+            return left;
+        }
+
+        // taken: a full stock, and the box closes like after any box pick-up
+        item.cdt_taken = 1;
+        cdt_box_say( "taken from the box: telling the box (interact " + ( isdefined( holder ) && isdefined( holder.interact ) ) + ")" );
+        self thread cdt_full_stock( cdt_item_ref( item, itembundle ) );
+
+        if ( isdefined( holder ) && isdefined( holder.interact ) )
+        {
+            holder.interact notify( #"picked_up_weapon" );
+        }
+
+        return 0;
+    }
+
+    // the one dropped by meleeing the box: a full stock when taken
+    if ( isdefined( item ) && istrue( item.cdt_fullstock ) && !istrue( autouse ) && self cdt_swap_same( cdt_item_ref( item, itembundle ) ) )
+    {
+        item.cdt_fullstock = undefined;
+        return 0; // nothing left: the game removes it
+    }
+
+    if ( isdefined( item ) && istrue( item.cdt_fullstock ) && isdefined( level.cdt_tactical_use ) )
+    {
+        left = self [[ level.cdt_tactical_use ]]( itembundle, item, autouse, spawnoptions );
+
+        if ( !isdefined( left ) || left == 0 )
+        {
+            self thread cdt_full_stock( cdt_item_ref( item, itembundle ) );
+        }
+
+        return left;
+    }
+
+    if ( isdefined( level.cdt_tactical_use ) )
+    {
+        return self [[ level.cdt_tactical_use ]]( itembundle, item, autouse, spawnoptions );
+    }
+
+    return 0;
+}
+
+// already holding the same item: your one drops on the floor (with what it
+// had left) and you take the new one with a full stock. -> 1 if done.
+function cdt_swap_same( ref )
+{
+    if ( !isdefined( ref ) )
+    {
+        return 0;
+    }
+
+    cur = equipment_mp::getcurrentequipment( "secondary" );
+
+    if ( !isdefined( cur ) || ( "" + cur ) != ref )
+    {
+        return 0;
+    }
+
+    have = equipment_mp::getequipmentslotammo( "secondary" );
+
+    if ( !isdefined( have ) || have < 1 )
+    {
+        have = 1;
+    }
+
+    spawnoptions = common_item::items_initspawnoptions_spawnfromentity( self );
+    spawnoptions.var_90cdc5dbcd319e5d = 1;
+    spawnoptions.originalowner = self;
+    common_item::function_325e28c0fb65c36a( ref, have, spawnoptions );
+
+    equipment_mp::takeequipment( "secondary" );
+    self enableoffhandweapons();
+    equipment_mp::giveequipment( ref, "secondary" );
+    self thread cdt_full_stock( ref );
+    return 1;
+}
+
+// which of the two an item is
+function cdt_item_ref( item, itembundle )
+{
+    if ( isdefined( itembundle ) && isdefined( itembundle.ref ) )
+    {
+        r = "" + itembundle.ref;
+
+        if ( r == "equip_monkey_bomb" || r == "equip_blackhole_bomb" )
+        {
+            return r;
+        }
+    }
+
+    if ( isdefined( item ) && isdefined( item.cdt_ref ) )
+    {
+        return item.cdt_ref;
+    }
+
+    return undefined;
+}
+
+// ---------- crafting table: no Monkeys / Kazimirs with the relic ----------
+// crafting_table.gsc refuses an item when level.var_71b6079fc23545cd returns
+// false. The stock filter (zombie_mode_modifiers::function_a35b515309ed4c69)
+// refuses refs in level.zm_mode_modifiers.var_24a8fa99110eda39 (the same
+// by-name ban the No Self Revives modifier uses), so both refs go in there
+// while the relic is on and come out when it's off. rr_crr_craft_filter
+// checks them too, since it may sit in front without the stock filter.
+function cdt_craft_refs()
+{
+    return [ "equip_monkey_bomb", "equip_blackhole_bomb" ];
+}
+
+function cdt_craft_blocked( s_item )
+{
+    if ( !cdt_relic_on() || !isdefined( s_item ) || !isdefined( s_item.itemref ) )
+    {
+        return false;
+    }
+    r = "" + s_item.itemref;
+    return r == "equip_monkey_bomb" || r == "equip_blackhole_bomb";
+}
+
+function cdt_craft_watch()
+{
+    level endon( #"game_ended" );
+    banned = 0;
+
+    while ( true )
+    {
+        wait 0.5;
+        on = cdt_relic_on();
+
+        if ( on && !isdefined( level.var_71b6079fc23545cd ) )
+        {
+            level.var_71b6079fc23545cd = &zombie_mode_modifiers::function_a35b515309ed4c69;
+        }
+
+        if ( on == banned || !isdefined( level.zm_mode_modifiers ) )
+        {
+            continue;
+        }
+
+        foreach ( ref in cdt_craft_refs() )
+        {
+            if ( on )
+            {
+                zombie_mode_modifiers::function_1dc994a3a9803834( ref );
+            }
+            else
+            {
+                zombie_mode_modifiers::function_2fa87093c5176d7d( ref );
+            }
+        }
+
+        banned = on;
+        cdt_debug( "crafting: Monkeys / Kazimirs " + ( on ? "blocked" : "allowed" ) );
+    }
 }

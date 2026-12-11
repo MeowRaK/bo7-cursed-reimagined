@@ -71,14 +71,12 @@ autoexec zfpa_init()
         level.zfpa_is_item[ ref ] = 1;
     }
 
-    nengine_store_clear( "enhanced_full_power" );
     level thread zfpa_hook();
 }
 
+// Status notes (kronos/enhanced_full_power/info.json): off in the release.
 function zfpa_info( key, value )
 {
-    nengine_store_set( "enhanced_full_power", key, value );
-    nengine_store_save( "enhanced_full_power", "info" );
 }
 
 // ---------- get told who picks up each power-up ----------

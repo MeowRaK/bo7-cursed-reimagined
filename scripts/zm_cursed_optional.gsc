@@ -8,12 +8,21 @@
 #using scripts\common\system;
 #using scripts\common\utility;
 #using scripts\common\values;
+#using scripts\common\weapon;
 #using scripts\mp\armor;
+#using scripts\mp\common\perks\zombie\zombie_perks;
 #using scripts\mp\common\utility\game_utility;
 #using scripts\mp\common\utility\perk;
+#using scripts\mp\currency;
+#using scripts\mp\loot\common_item;
+#using scripts\mp\outofbounds;
 #using scripts\mp\playerhealth;
 #using scripts\mp\weapons;
 #using scripts\mp\zm\systems\zm_quest;
+#using scripts\mp\zm\systems\zone_manager;
+#using scripts\mp\zm\zm_player;
+#using scripts\mp\zm\points;
+#using scripts\mp\zm\zm_utility;
 
 #namespace zm_cursed_optional;
 
@@ -32,6 +41,22 @@ function init()
     level.cursed_opt_oscar = 1;          // Oscar drops a Random Perk + comes back every round
     level.cursed_opt_ww_box_skip = 1;    // Box Wonder Weapon skips its build quest
     level.cursed_opt_no_peeks = 1;       // No More Peeks: Mister Peeks relic event off
+    level.cursed_opt_fizz_roll = 1;      // Wunderfizz: classic roll, then take the perk (zm_classic_perks_2500.gsc)
+    level.cursed_opt_perk_remove = 1;    // Perk Remove by Kazuto: use a perk machine again to remove its perk (zm_perk_remove.gsc)
+    level.cursed_pr_confirm = 1;         // Perk Remove: press Use twice (within 3 s) to remove, so it can't happen by accident
+    level.cursed_pr_range = 80;          // Perk Remove: remove prompt + text only this close to the machine (units, like the Arsenal's range)
+    level.cursed_opt_stock_zombies = 0;  // Super sprinters + armored zombies back in normal rounds (stock; Cursed removes them outside boss fights)
+    level.cursed_opt_boss_blessings = 1; // Boss fight blessings fix (zm_boss_blessings_fix.gsc). Turn off once Kronos fixes blessings itself
+
+    // =================================================================
+    // Perk limit: how many BOUGHT perks a player can have (perk machines,
+    // Wunderfizz). Free perks (Random Perk drops, T.E.D.D. rewards, power-ups,
+    // perma perks...) don't use a slot, so you can go past it with them.
+    // 0 = off (the game's own limit, untouched). Example: 5 = 5 bought perks.
+    // =================================================================
+    level.cursed_opt_perk_limit = 0;
+
+    // Rex Infernus fixes have their own settings: zm_cursed_rex_fixes.gsc.
 
     // ---------------- Perk & augment changes: each one ----------------
     level.cur_aug_medical_marvel = 1;     // Dying Wish -> Medical Marvel
@@ -43,6 +68,7 @@ function init()
     level.cur_aug_icu = 1;                // Iron Core -> ICU
     level.cur_aug_double_dealer = 1;      // Double Dealer: + free round chance (stock effect kept)
     level.cur_aug_persistence = 1;        // Healing Aura Persistence: keep all perks
+    level.cur_aug_picked_clean = 1;       // Vulture Aid: Armor-matic built in, its slot -> Picked Clean
 
     // values
     level.cur_aug_marvel_revive = 0.85;   // revive time x 0.85 (15% faster)
@@ -51,7 +77,11 @@ function init()
     level.cur_aug_slow_death_time = 4;    // seconds ignored by enemies
     level.cur_aug_icu_max = 0.5;          // regen delay cut at (near) 0 health: 50%
     level.cur_aug_deadshot_recoil = 25;   // recoil reduced by 25%
-    level.cur_aug_dealer_chance = 25;     // % of shots that cost no ammo
+    level.cur_aug_dealer_chance = 20;     // % of shots that cost no ammo
+    level.cur_aug_pc_ammo = 1.5;          // Picked Clean: ALL ammo pickups give x 1.5 for normal guns (Vulture ammo 5% -> 7.5%). Wonder Weapons unchanged
+    level.cur_aug_pc_essence = 2;         // Picked Clean: Vulture essence x 2 (whatever the vial really gave, e.g. 20 -> 40)
+    level.cur_aug_pc_salvage = 1.3;       // Picked Clean: ALL salvage you pick up x 1.3 (50 -> 65)
+    level.cur_aug_pc_debug = 0;           // TEST: 1 = each Picked Clean drop written to kronos/cursedlog/pickedclean.json
 
     // ---------------- Zombie Builds = PaP ----------------
     // 1 = blueprint weapons keep their full build (their look), 0 = stripped too.
@@ -64,6 +94,25 @@ function init()
     // 1 = Oscar comes back every round after he dies until the Wonder Weapon
     // is built (then stock respawn timing). 0 = stock.
     level.cursed_oscar_every_round = 1;
+
+    // ---------------- Wunderfizz roll ----------------
+    level.cursed_fizz_take_time = 10;    // seconds to take the perk after the roll
+    // Can spot in front of the machine.
+    level.cursed_fizz_can_height = 45;   // can height above the machine's base (higher = up)
+    level.cursed_fizz_can_forward = 40;  // can distance in front of the machine's center (higher = closer to you)
+    level.cursed_fizz_can_side = -4;     // left / right as seen facing the machine (- = left, + = right)
+    level.cursed_fizz_can_tilt = 15;     // can tilt while rolling (degrees, 0 = straight); the final perk is straight
+    level.cursed_fizz_can_spin = 1.5;    // seconds per full spin (lower = faster)
+    level.cursed_fizz_can_bob = 0;       // up / down float distance (0 = no bobbing)
+    level.cursed_fizz_debug = 0;         // TEST: 1 = roll steps written to kronos/cursedlog/fizz.json
+
+    // ---------------- Perk limit ----------------
+    // TEST: 1 = perk count changes written to kronos/cursedlog/perklimit.json.
+    level.cursed_perk_limit_debug = 0;
+
+    // ---------------- Perk Remove ----------------
+    // TEST: 1 = distance when you step in / out of the remove range written to kronos/cursedlog/perkremove.json.
+    level.cursed_pr_range_debug = 0;
 
     // ---------------- Box Wonder Weapon skip ----------------
     // TEST: 1 = what the quest skip sees is written to kronos/cursedlog/ww.json.
@@ -86,6 +135,130 @@ function init()
     {
         no_peeks_init();
     }
+    if ( ( level.cursed_opt_perk_limit ?? 0 ) > 0 )
+    {
+        level thread perk_limit_main();
+    }
+}
+
+// =====================================================================
+// PERK LIMIT (level.cursed_opt_perk_limit, off by default)
+// =====================================================================
+// Verified in the BO7 dump:
+//  - perk_machines.gsc refuses a perk (machines) when the player's perk
+//    count >= level.gametypebundle.perklimit (perklimit 0 = no limit). The
+//    Wunderfizz roll (zm_classic_perks_2500.gsc) does the same check.
+//  - zombie_perks::give_perk() adds 1 to that count for EVERY perk, bought
+//    or free, and perk_think() takes 1 off when a perk is lost. The count
+//    is player.num_perks in the dump; the game build Kronos runs names it
+//    var_468836e5e67e15b4 (used by zm_classic_perks_2500.gsc and the Aether
+//    Restored mod). Whichever one the player has is set here.
+//  - Every bought perk fires callback "zm_perk_purchased" (params.perkref):
+//    perk machines and the Wunderfizz.
+// So each player's bought perks are remembered, and every 0.1 s the count is
+// set to "bought perks the player still has". Free perks (Random Perk
+// drops, T.E.D.D. rewards, power-ups, perma perks) are never in that list,
+// so they don't use a slot. A bought perk that is lost stays remembered
+// while the player is down and for 15 s after (so a perk given back after a
+// revive still counts as bought).
+function private perk_limit_main()
+{
+    level endon( #"game_ended" );
+    for ( i = 0; i < 1200 && ( !isdefined( level.gametypebundle ) || !isdefined( level.players ) ); i++ )
+    {
+        waitframe();
+    }
+    if ( !isdefined( level.gametypebundle ) || !supported_mode() )
+    {
+        return;
+    }
+    level callback::add( "zm_perk_purchased", &perk_limit_purchased );
+    perk_limit_debug( "perk limit " + level.cursed_opt_perk_limit + " (was " + ( level.gametypebundle.perklimit ?? 0 ) + "), free perks don't count" );
+    while ( true )
+    {
+        // kept set: something else may write the bundle value again
+        level.gametypebundle.perklimit = level.cursed_opt_perk_limit;
+        foreach ( p in level.players )
+        {
+            if ( isdefined( p ) )
+            {
+                p perk_limit_sync();
+            }
+        }
+        wait 0.1;
+    }
+}
+
+function private perk_limit_purchased( params )
+{
+    if ( !isplayer( self ) || !isdefined( params ) || !isdefined( params.perkref ) )
+    {
+        return;
+    }
+    if ( !isdefined( self.cursed_paid_perks ) )
+    {
+        self.cursed_paid_perks = [];
+    }
+    self.cursed_paid_perks[ params.perkref ] = gettime();
+    perk_limit_debug( self.name + ": bought " + params.perkref );
+}
+
+function private perk_limit_sync()
+{
+    active = self.perks_active;
+    if ( !isdefined( active ) )
+    {
+        active = [];
+    }
+    now = gettime();
+    down = !isalive( self ) || istrue( self.inlaststand );
+    paid = [];
+    count = 0;
+    if ( isdefined( self.cursed_paid_perks ) )
+    {
+        foreach ( perk, t in self.cursed_paid_perks )
+        {
+            if ( arraycontains( active, perk ) )
+            {
+                count++;
+                paid[ perk ] = now;
+            }
+            else if ( down )
+            {
+                paid[ perk ] = now;
+            }
+            else if ( now - t <= 15000 )
+            {
+                paid[ perk ] = t;
+            }
+        }
+    }
+    self.cursed_paid_perks = paid;
+    if ( isdefined( self.var_468836e5e67e15b4 ) )
+    {
+        self.var_468836e5e67e15b4 = count;
+    }
+    if ( isdefined( self.num_perks ) )
+    {
+        self.num_perks = count;
+    }
+    if ( !( self.cursed_perk_limit_last === count + "/" + active.size ) )
+    {
+        self.cursed_perk_limit_last = count + "/" + active.size;
+        perk_limit_debug( self.name + ": " + active.size + " perk(s), " + count + " bought count toward the limit, " + ( active.size - count ) + " free" );
+    }
+}
+
+function private perk_limit_debug( text )
+{
+    if ( !istrue( level.cursed_perk_limit_debug ) )
+    {
+        return;
+    }
+    level.cursed_perk_limit_log_n = ( level.cursed_perk_limit_log_n ?? 0 ) + 1;
+    n = level.cursed_perk_limit_log_n;
+    nengine_store_set( "cursedlog", "p" + ( n < 10 ? "00" : ( n < 100 ? "0" : "" ) ) + n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "perklimit" );
 }
 
 function private supported_mode()
@@ -116,11 +289,30 @@ function private supported_mode()
 //                                    is kept)
 //   Partial Recovery (Swift Recovery slot): one armor plate back after being
 //                                    revived or reviving a teammate
-// Deadshot Daiquiri (base perk): no ADS / scope sway, less recoil
+// Deadshot Daiquiri (base perk): no ADS sway, less recoil; sniper scopes steady
 // Juggernog: ICU (Iron Core slot):   health regeneration starts sooner the
 //                                    lower your health is
 // Double Tap: Double Dealer (+ new ability): stock every 4th bullet double
 //   damage, plus a chance for a shot to cost no ammo
+// Vulture Aid: Armor-matic (vulture_aid_replate) is built into the perk:
+//   everyone with Vulture Aid gets it. Its augment slot becomes
+//   Picked Clean (major): pickups are worth more: ALL ammo pickups x1.5 for
+//   normal guns, your own Vulture essence vials x2, ALL salvage x1.3.
+//   Wonder Weapon ammo, drop chances and Parting Gift stay stock.
+//   Verified in the BO7 dump: vulture_aid_augments function_1c9ac719b480fb17
+//   asks shared func hash_3930894d8d2f0ee6 ( "specialty_vulture_aid",
+//   vulture_aid_replate ). perk_vulture_aid on_vulture_aid_killed (level
+//   callback "on_zombie_ai_killed", added once the flag
+//   "specialty_vulture_aid" + "init_complete" is set) spawns the drop and
+//   sets its ammo values (ammo_percent_override = vultureammorefill ?? 0.2,
+//   ammo_percent_override_ww for Wonder Weapons / Parting Gift).
+//   zm_item_ammo pickup_ammo reads item.ammo_percent_override when you pick
+//   it up; zm_item_currency pickup_currency adds item.count (essence also
+//   goes through zm_modify_points). Both are item type "use" functions
+//   (common_item items_registeritemtypefunc); Picked Clean wraps them
+//   (cur_aug_pc_ammo_use / cur_aug_pc_currency_use), measures what the
+//   pickup gave and adds the extra. The stock Vulture Aid kill callback is
+//   left alone (it still sets item.owner on Vulture drops).
 // Healing Aura: Persistence (healingaura_keep_perks, rework): a player
 //   revived by your Healing Aura keeps ALL of their perks (stock only
 //   stops further loss; the perks taken on going down are given back here,
@@ -157,6 +349,10 @@ function private aug_init()
     level callback::add( #"player_spawned", &cur_aug_spawned );
     level callback::add( #"player_laststand_revived", &cur_aug_revived );
     level callback::add( #"player_fired_shot", &cur_aug_shot );
+    if ( istrue( level.cur_aug_picked_clean ) )
+    {
+        level thread cur_aug_pc_install();
+    }
     playerhealth::function_d7d82c8b22e0a4fe( &cur_aug_regen_scale );
 }
 
@@ -237,8 +433,23 @@ function private cur_aug_replaced( augmentname )
     return 0;
 }
 
+// Armor-matic built in: anyone holding Vulture Aid has it.
+function private cur_aug_armormatic( augmentname )
+{
+    if ( !( augmentname === #"vulture_aid_replate" ) || !istrue( level.cur_aug_picked_clean ) || !isplayer( self ) )
+    {
+        return undefined;
+    }
+    return istrue( self zombie_perks::has_perk( "specialty_vulture_aid" ) );
+}
+
 function private cur_aug_check( perkname, augmentname )
 {
+    built_in = self cur_aug_armormatic( augmentname );
+    if ( isdefined( built_in ) )
+    {
+        return built_in;
+    }
     if ( isdefined( augmentname ) && cur_aug_replaced( augmentname ) )
     {
         return 0;
@@ -248,6 +459,11 @@ function private cur_aug_check( perkname, augmentname )
 
 function private cur_aug_has( augmentname )
 {
+    built_in = self cur_aug_armormatic( augmentname );
+    if ( isdefined( built_in ) )
+    {
+        return built_in;
+    }
     if ( isdefined( augmentname ) && cur_aug_replaced( augmentname ) )
     {
         return 0;
@@ -268,6 +484,266 @@ function private cur_aug_real( perkname, augmentname )
 function private cur_aug_qr( augmentname )
 {
     return self cur_aug_real( "specialty_quickrevive", augmentname );
+}
+
+// ---------------------------------------------------------------------------
+// Picked Clean (Armor-matic slot): Vulture Aid drops are worth more.
+// ---------------------------------------------------------------------------
+function private cur_aug_pc_log( text )
+{
+    if ( !istrue( level.cur_aug_pc_debug ) )
+    {
+        return;
+    }
+    level.cur_aug_pc_log_n = ( level.cur_aug_pc_log_n ?? 0 ) + 1;
+    nengine_store_set( "cursedlog", "p" + level.cur_aug_pc_log_n, "" + int( gettime() / 1000 ) + "s " + text );
+    nengine_store_save( "cursedlog", "pickedclean" );
+}
+
+// Wrap the ammo and currency pickup steps.
+function private cur_aug_pc_install()
+{
+    level endon( #"game_ended" );
+    flag_name = "specialty_vulture_aid" + "init_complete";
+    while ( !level utility::flag_exist( flag_name ) || !level utility::flag( flag_name ) )
+    {
+        wait 0.5;
+    }
+    // Ammo bonus: wrap the ammo "use" step (see cur_aug_pc_ammo_use).
+    acb = common_item::items_getitemtypecallbacks( "ammo" );
+    if ( isdefined( acb ) && isdefined( acb.funcs ) && isfunction( acb.funcs[ #"use" ] ) && !isdefined( level.cur_aug_pc_orig_ammo_use ) )
+    {
+        level.cur_aug_pc_orig_ammo_use = acb.funcs[ #"use" ];
+        common_item::items_registeritemtypefunc( "ammo", #"use", &cur_aug_pc_ammo_use );
+        cur_aug_pc_log( "ammo pickup wrapped" );
+    }
+    else
+    {
+        cur_aug_pc_log( "could not wrap ammo pickup (no ammo bonus)" );
+    }
+    // Essence / salvage bonus: wrap the currency "use" step (see cur_aug_pc_currency_use).
+    cb = common_item::items_getitemtypecallbacks( "currency" );
+    if ( isdefined( cb ) && isdefined( cb.funcs ) && isfunction( cb.funcs[ #"use" ] ) && !isdefined( level.cur_aug_pc_orig_currency_use ) )
+    {
+        level.cur_aug_pc_orig_currency_use = cb.funcs[ #"use" ];
+        common_item::items_registeritemtypefunc( "currency", #"use", &cur_aug_pc_currency_use );
+        cur_aug_pc_log( "currency pickup wrapped" );
+    }
+    else
+    {
+        cur_aug_pc_log( "could not wrap currency pickup (no essence / salvage bonus)" );
+    }
+    cur_aug_pc_log( "on: ammo x" + ( level.cur_aug_pc_ammo ?? 1.5 ) + ", essence x" + ( level.cur_aug_pc_essence ?? 2 ) + ", salvage x" + ( level.cur_aug_pc_salvage ?? 1.3 ) );
+}
+
+// self = player. Wraps the ammo item "use" function (zm_item_ammo
+// pickup_ammo). Every ammo pickup (all ammo drops, Vulture or not): notes
+// each normal gun's ammo, runs the stock pickup, then adds half of what it
+// gave again (x cur_aug_pc_ammo). Skipped like stock: Wonder Weapons
+// (weapon::iswonderweapon; they keep their own / Parting Gift value),
+// scorestreak weapons, melee, non-primary.
+function private cur_aug_pc_ammo_use( itembundle, item, autouse, droppeditemspawnoptions )
+{
+    tracked = [];
+    if ( isplayer( self ) && self cur_aug_real( "specialty_vulture_aid", #"vulture_aid_replate" ) )
+    {
+        foreach ( w in self getweaponslistprimaries() )
+        {
+            if ( !( w.inventorytype === "primary" ) || weapon::iswonderweapon( w ) || weapon::iskillstreakweapon( w ) || w.ismelee )
+            {
+                continue;
+            }
+            s = spawnstruct();
+            s.w = w;
+            s.stock = self getweaponammostock( w );
+            s.clip = self getweaponammoclip( w );
+            tracked[ tracked.size ] = s;
+        }
+    }
+    result = self [[ level.cur_aug_pc_orig_ammo_use ]]( itembundle, item, autouse, droppeditemspawnoptions );
+    if ( tracked.size > 0 )
+    {
+        self cur_aug_pc_ammo_extra( tracked, isdefined( item ) && isdefined( item.type ) ? "" + item.type : "" );
+    }
+    return result;
+}
+
+// self = player. Adds ( multiplier - 1 ) x what the stock pickup gave, per gun.
+function private cur_aug_pc_ammo_extra( tracked, type_name )
+{
+    mult = level.cur_aug_pc_ammo ?? 1.5;
+    pack_mule = istrue( utility::callsharedfunc( #"zombie", #"hash_3930894d8d2f0ee6", "specialty_z_mod", #"z_mod_pack_mule" ) );
+    total = 0;
+    guns = 0;
+    full = 0;
+    foreach ( s in tracked )
+    {
+        w = s.w;
+        if ( !w.reloaddisabled && self getweaponammostock( w ) == s.stock && s.stock >= utility::get_max_stock_ammo( w, pack_mule ) )
+        {
+            full++;
+        }
+        if ( w.reloaddisabled )
+        {
+            now = self getweaponammoclip( w );
+            gained = now - s.clip;
+            extra = int( gained * ( mult - 1 ) + 0.5 );
+            if ( gained > 0 && extra > 0 )
+            {
+                self setweaponammoclip( w, int( min( now + extra, weaponclipsize( w ) ) ) );
+                total += extra;
+                guns++;
+            }
+            continue;
+        }
+        now = self getweaponammostock( w );
+        gained = now - s.stock;
+        extra = int( gained * ( mult - 1 ) + 0.5 );
+        if ( gained > 0 && extra > 0 )
+        {
+            maxammo = utility::get_max_stock_ammo( w, pack_mule );
+            new_amount = now + extra;
+            if ( maxammo > 0 )
+            {
+                new_amount = min( new_amount, maxammo );
+            }
+            self setweaponammostock( w, int( new_amount ) );
+            total += extra;
+            guns++;
+        }
+    }
+    cur_aug_pc_log( "player " + self getentitynumber() + " ammo pickup (" + type_name + "): +" + total + " extra on " + guns + " gun(s), " + full + " of " + tracked.size + " already full" );
+}
+
+// self = player. Essence x cur_aug_pc_essence: measures what the vial really
+// gave and adds it again (x2). The Vulture vial's own values are 10
+// (zm_t10_item_vultureaid_essence_small spawncount 10, score event
+// hash_1f3e33274b4d55a3 score 10 in scoreeventlist ingame_zm); in game it
+// shows 20, so something doubles it on the way. Measuring keeps it a true x2
+// whatever the base is. The essence may arrive a moment after the use step,
+// so it waits up to 0.5 s for the amount to change.
+function private cur_aug_pc_essence_bonus( before, type_name )
+{
+    self endon( #"disconnect" );
+    if ( !isdefined( before ) )
+    {
+        return;
+    }
+    gained = 0;
+    for ( i = 0; i < 10; i++ )
+    {
+        gained = self currency::get_currency_amount( "essence" ) - before;
+        if ( gained > 0 )
+        {
+            break;
+        }
+        waitframe();
+    }
+    if ( gained <= 0 )
+    {
+        cur_aug_pc_log( "player " + self getentitynumber() + " essence pickup (" + type_name + "): no essence change seen, no bonus" );
+        return;
+    }
+    // Kill / round essence can land in the same frame (log showed 70 / 350),
+    // so cap at what one vial is worth: the score event's 10 through the
+    // same points math the game uses (points::zm_modify_points: double
+    // points etc., 0 in last stand).
+    vial = points::zm_modify_points( 10, undefined, self );
+    if ( vial > 0 && gained > vial )
+    {
+        gained = vial;
+    }
+    bonus = int( gained * ( ( level.cur_aug_pc_essence ?? 2 ) - 1 ) + 0.5 );
+    if ( bonus > 0 )
+    {
+        self currency::add_currency_amount( "essence", bonus );
+    }
+    cur_aug_pc_log( "player " + self getentitynumber() + " essence pickup (" + type_name + "): vial gave " + gained + ", +" + bonus + " bonus" );
+}
+
+// self = player. Salvage x cur_aug_pc_salvage on any salvage pickup: measures
+// what the pickup really gave (zm_item_currency pickup_currency adds
+// item.count) and adds the extra.
+function private cur_aug_pc_salvage_bonus( before, type_name )
+{
+    self endon( #"disconnect" );
+    if ( !isdefined( before ) )
+    {
+        return;
+    }
+    gained = 0;
+    for ( i = 0; i < 10; i++ )
+    {
+        gained = self currency::get_currency_amount( "salvage" ) - before;
+        if ( gained > 0 )
+        {
+            break;
+        }
+        waitframe();
+    }
+    if ( gained <= 0 )
+    {
+        cur_aug_pc_log( "player " + self getentitynumber() + " salvage pickup (" + type_name + "): no salvage change seen, no bonus" );
+        return;
+    }
+    bonus = int( gained * ( ( level.cur_aug_pc_salvage ?? 1.3 ) - 1 ) + 0.5 );
+    if ( bonus > 0 )
+    {
+        self currency::add_currency_amount( "salvage", bonus );
+    }
+    cur_aug_pc_log( "player " + self getentitynumber() + " salvage pickup (" + type_name + "): gave " + gained + ", +" + bonus + " bonus" );
+}
+
+// self = player. Wraps the currency item "use" function (zm_item_currency
+// pickup_currency, registered with common_item items_registeritemtypefunc
+// ( "currency", "use" )). common_item items_useitemscriptable calls it for
+// every essence / salvage pickup, per-player items too. The stock function
+// runs first, then Picked Clean adds its bonus for the player's own Vulture
+// drops (perk_vulture_aid sets item.owner; nothing else in zombies does).
+function private cur_aug_pc_currency_use( itembundle, item, autouse, droppeditemspawnoptions )
+{
+    before = undefined;
+    before_salvage = undefined;
+    if ( isplayer( self ) )
+    {
+        before = self currency::get_currency_amount( "essence" );
+        before_salvage = self currency::get_currency_amount( "salvage" );
+    }
+    result = self [[ level.cur_aug_pc_orig_currency_use ]]( itembundle, item, autouse, droppeditemspawnoptions );
+    if ( !isplayer( self ) || !isdefined( item ) || istrue( item.cursed_pc_paid ) )
+    {
+        return result;
+    }
+    if ( !self cur_aug_real( "specialty_vulture_aid", #"vulture_aid_replate" ) )
+    {
+        return result;
+    }
+    subtype = isdefined( itembundle ) ? itembundle.subtype : undefined;
+    type_name = isdefined( item.type ) ? "" + item.type : "";
+    // Salvage: ALL salvage you pick up (user's choice 2026-12-11: Vulture Aid
+    // drops no salvage in this build; 25 Vulture drops in the log were only
+    // essence vials and ammo).
+    if ( subtype === "salvage" || subtype === #"salvage" || issubstr( type_name, "salvage" ) )
+    {
+        item.cursed_pc_paid = 1;
+        self thread cur_aug_pc_salvage_bonus( before_salvage, type_name );
+        return result;
+    }
+    // Essence: only your own Vulture vials.
+    if ( !( item.owner === self || item.owningplayer === self && issubstr( type_name, "vultureaid" ) ) )
+    {
+        return result;
+    }
+    item.cursed_pc_paid = 1;
+    if ( subtype === "essence" || subtype === #"essence" || issubstr( type_name, "essence" ) )
+    {
+        self thread cur_aug_pc_essence_bonus( before, type_name );
+    }
+    else
+    {
+        cur_aug_pc_log( "player " + self getentitynumber() + " currency pickup not boosted (" + type_name + ")" );
+    }
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -391,12 +867,18 @@ function private cur_aug_icu_update()
     self.cur_aug_icu_cut = cut;
 }
 
-// Deadshot: the game's sway perks + recoil scale. specialty_reducedsway
-// only lowers sway; scope (sniper) sway is cut by the code hold-breath perks:
-// holdbreathwhileads = scope stays steady while aiming, no button needed.
+// Deadshot: the game's sway perks + recoil scale on every weapon.
+// The code hold-breath perks (scope steady while aiming, no button) only
+// while a sniper is in hand: on other weapons they made every scope "focus"
+// (the sniper hold-breath zoom) when aiming.
 function private cur_aug_deadshot_perks()
 {
-    return [ "specialty_reducedsway", "specialty_holdbreath", "specialty_holdbreathwhileads", "specialty_improvedholdbreath", "specialty_ads_bob_scale" ];
+    return [ "specialty_reducedsway", "specialty_ads_bob_scale" ];
+}
+
+function private cur_aug_deadshot_breath_perks()
+{
+    return [ "specialty_holdbreath", "specialty_holdbreathwhileads", "specialty_improvedholdbreath" ];
 }
 
 function private cur_aug_deadshot( want )
@@ -418,6 +900,25 @@ function private cur_aug_deadshot( want )
             self perk::removeperk( perk );
         }
         self utility::setrecoilscale( -1 * level.cur_aug_deadshot_recoil );
+    }
+    // Hold breath: sniper in hand only.
+    w = self getcurrentweapon();
+    breath = want && isdefined( w ) && weaponclass( w ) == "sniper";
+    if ( breath && !istrue( self.cur_aug_deadshot_breath_on ) )
+    {
+        self.cur_aug_deadshot_breath_on = 1;
+        foreach ( perk in cur_aug_deadshot_breath_perks() )
+        {
+            self perk::giveperk( perk );
+        }
+    }
+    else if ( !breath && istrue( self.cur_aug_deadshot_breath_on ) )
+    {
+        self.cur_aug_deadshot_breath_on = 0;
+        foreach ( perk in cur_aug_deadshot_breath_perks() )
+        {
+            self perk::removeperk( perk );
+        }
     }
 }
 
@@ -938,10 +1439,6 @@ function private ww_box_skip()
                 continue;
             }
             skipping = 1;
-            foreach ( player in level.players )
-            {
-                player iprintlnbold( "Wonder Weapon counted as built: its quest is complete" );
-            }
         }
         if ( istrue( quest.started ) && isarray( quest.steps ) && isdefined( quest.current_step ) && quest.current_step >= 0 )
         {
@@ -1029,3 +1526,4 @@ function private disable_mrp_events()
 
     level.var_103d11662a9d894b = [];
 }
+

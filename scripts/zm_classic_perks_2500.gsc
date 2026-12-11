@@ -9,6 +9,7 @@
 #using script_25a8fa2ac8997425;
 #using script_3a9d7a7cfee99885;
 #using scripts\mp\interaction;
+#using scripts\common\powerups;
 
 autoexec zm_classic_perks_init()
 {
@@ -56,6 +57,7 @@ zm_classic_perks_start()
     level.perk_machine_func["per_player_hint_choice"] = &zm_classic_perks_wunderfizz_hint;
 
     level thread zm_classic_perks_wunderfizz_watch();
+    level thread zm_classic_perks_free_perk_watch();
 
     while (!isdefined(level._custom_perks) || !isdefined(level._custom_perks["specialty_choice"]))
     {
@@ -218,7 +220,7 @@ zm_classic_perks_price(perk)
     {
         level.zm_classic_perk_prices = [];
         level.zm_classic_perk_prices["specialty_juggernog"] = 2500;
-        level.zm_classic_perk_prices["specialty_quickrevive"] = 1500;
+        level.zm_classic_perk_prices["specialty_quickrevive"] = 2500;
         level.zm_classic_perk_prices["specialty_speedcola"] = 3000;
         level.zm_classic_perk_prices["specialty_staminup"] = 2000;
         level.zm_classic_perk_prices["specialty_deadshot"] = 1500;
@@ -434,6 +436,16 @@ zm_classic_perks_wunderfizz_use(player)
     {
         return;
     }
+    // Cursed Reimagined: classic Wunderfizz roll (busy / take the result).
+    if (isdefined(self.s_perk_machine.cp_roll_owner))
+    {
+        if (self.s_perk_machine.cp_roll_ready && player == self.s_perk_machine.cp_roll_owner)
+        {
+            self.s_perk_machine.cp_roll_taken = 1;
+        }
+        zm_cp_fizz_log(player.name + " pressed while busy, ready " + self.s_perk_machine.cp_roll_ready + ", owner " + (player == self.s_perk_machine.cp_roll_owner));
+        return;
+    }
     if (zm_classic_perks_has_all(player))
     {
         zm_classic_perks_eternal_use(self, player, "specialty_choice");
@@ -494,6 +506,16 @@ zm_classic_perks_wunderfizz_use(player)
     params.perk_machine = self;
     player callback::callback("zm_perk_machine_used", params);
 
+    if (zm_cp_roll_on())
+    {
+        self.s_perk_machine thread zm_cp_roll(self, player, perk, valid, cost, currency);
+        return;
+    }
+    zm_cp_fizz_give(player, perk, cost, currency);
+}
+
+zm_cp_fizz_give(player, perk, cost, currency)
+{
     playing = 0;
     gesture = undefined;
     if (isdefined(level._custom_perks[perk]))
@@ -520,6 +542,12 @@ zm_classic_perks_wunderfizz_hint(usable, player)
     if (!isdefined(player) || !isdefined(usable))
     {
         return {#string:&"", #type:"HINT_NOICON"};
+    }
+
+    s_roll = zm_cp_roll_struct(usable);
+    if (isdefined(s_roll) && isdefined(s_roll.cp_roll_owner))
+    {
+        return zm_cp_roll_hint(s_roll, player);
     }
 
     info = level._custom_perks["specialty_choice"];
@@ -701,4 +729,379 @@ zm_classic_perks_eternal_use(usable, player, perk)
         bought.source = #"perk_machine";
         player callback::callback("zm_perk_purchased", bought);
     }
+}
+
+// Cursed Reimagined v10.0: the Random Perk power-up (free_perk) gives an
+// Eternal Perk to a player who already has every perk (same call as the
+// Wunderfizz Eternal Perk above). Players still missing perks get a normal
+// random perk from the stock grab function, run right after.
+// Stock free_perk.gsc registers the grab function; it is wrapped here once
+// the power-up is registered (powerups::_register keeps it in
+// root.powerups["free_perk"].func_grab_powerup).
+zm_classic_perks_free_perk_watch()
+{
+    level endon(#"game_ended");
+    for (i = 0; i < 600; i++)
+    {
+        if (powerups::is_powerup_registered("free_perk"))
+        {
+            break;
+        }
+        wait 0.5;
+    }
+    if (!powerups::is_powerup_registered("free_perk"))
+    {
+        return;
+    }
+    info = powerups::get_powerup_info("free_perk");
+    if (!isdefined(info) || info.func_grab_powerup === &zm_classic_perks_free_perk_grab)
+    {
+        return;
+    }
+    level.zm_cp_free_perk_orig = info.func_grab_powerup;
+    info.func_grab_powerup = &zm_classic_perks_free_perk_grab;
+}
+
+zm_classic_perks_free_perk_grab(str_powerup, ent_powerup)
+{
+    a_players = powerups::get_powerup_players(str_powerup);
+    foreach (player in a_players)
+    {
+        if (!isdefined(player) || player isspectatinganyone())
+        {
+            continue;
+        }
+        if (!player val::get("allow_zm_perks") || !zm_classic_perks_can_go_eternal(player))
+        {
+            continue;
+        }
+        player zombie_perks::function_ab9b4123275d6153(undefined, 1, 0, 1);
+    }
+    if (isdefined(level.zm_cp_free_perk_orig))
+    {
+        self [[ level.zm_cp_free_perk_orig ]](str_powerup, ent_powerup);
+    }
+}
+
+// =====================================================================
+// Cursed Reimagined: classic Wunderfizz roll
+// =====================================================================
+// Switch: level.cursed_opt_fizz_roll (zm_cursed_optional.gsc).
+// Buying from the Wunderfizz no longer gives the perk at once: a perk can
+// spins in the machine through the perks you don't have (slowing down like
+// the Mystery Box), then stops on the one you get (picked at the buy, same
+// pick as before). Only the buyer can take it; it goes away after
+// level.cursed_fizz_take_time seconds (no refund). Going down, dying or
+// leaving cancels it. Eternal perk buys (all perks owned) are unchanged.
+
+zm_cp_roll_on()
+{
+    return isdefined(level.cursed_opt_fizz_roll) && level.cursed_opt_fizz_roll;
+}
+
+// Machine struct for a hint usable (the machine model or its interact).
+zm_cp_roll_struct(usable)
+{
+    if (!isdefined(usable))
+    {
+        return undefined;
+    }
+    if (isdefined(usable.s_perk_machine))
+    {
+        return usable.s_perk_machine;
+    }
+    if (isdefined(usable.interact) && isdefined(usable.interact.s_perk_machine))
+    {
+        return usable.interact.s_perk_machine;
+    }
+    return undefined;
+}
+
+// World model of a perk's can (the drinking can). Unknown perks: the
+// Wunderfizz "mystery" can.
+zm_cp_can_model(perk)
+{
+    switch (perk)
+    {
+        case "specialty_juggernog": return "offhand_t10_wm_zmb_perk_juggernog_can";
+        case "specialty_quickrevive": return "offhand_t10_wm_zmb_perk_quick_revive_can";
+        case "specialty_speedcola": return "offhand_t10_wm_zmb_perk_speed_cola_can";
+        case "specialty_staminup": return "offhand_t10_wm_zmb_perk_stamina_up_can";
+        case "specialty_deadshot": return "offhand_t10_wm_zmb_perk_deadshot_can";
+        case "specialty_death_perception": return "offhand_t10_wm_zmb_perk_death_perception_can";
+        case "specialty_phd_flopper": return "offhand_t10_wm_zmb_perk_phd_flopper_can";
+        case "specialty_vulture_aid": return "offhand_t10_wm_zmb_perk_vulture_aid_can";
+        case "specialty_elemental_pop": return "offhand_t10_wm_zmb_perk_elemental_can";
+        case "specialty_d_mod": return "offhand_t10_wm_zmb_perk_double_tap_can";
+        case "specialty_m_mod": return "offhand_t10_wm_zmb_perk_melee_macchiato_can";
+        case "specialty_w_mod": return "offhand_sat_wm_zmb_perk_w_mod_can";
+        case "specialty_y_mod": return "offhand_sat_wm_zmb_perk_y_mod_can";
+        case "specialty_z_mod": return "offhand_sat_wm_zmb_perk_z_mod_can";
+    }
+    return "offhand_sat_wm_zmb_perk_mystery_can";
+}
+
+// True if the roll's owner can't take it any more.
+zm_cp_roll_lost(player)
+{
+    return !isdefined(player) || !isalive(player) || (isdefined(player.inlaststand) && player.inlaststand);
+}
+
+// Debug: level.cursed_fizz_debug = 1 writes kronos/cursedlog/fizz.json.
+zm_cp_fizz_log(text)
+{
+    if (!isdefined(level.cursed_fizz_debug) || !level.cursed_fizz_debug)
+    {
+        return;
+    }
+    if (!isdefined(level.cursed_fizz_log_n))
+    {
+        level.cursed_fizz_log_n = 0;
+    }
+    level.cursed_fizz_log_n++;
+    n = level.cursed_fizz_log_n;
+    key = "f" + (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
+    nengine_store_set("cursedlog", key, "" + int(gettime() / 1000) + "s " + text);
+    nengine_store_save("cursedlog", "fizz");
+}
+
+// One spin step: show a random perk (not the same twice in a row).
+zm_cp_roll_show(can, valid, last)
+{
+    show = valid[randomint(valid.size)];
+    if (valid.size > 1 && isdefined(last) && show == last)
+    {
+        show = valid[randomint(valid.size)];
+    }
+    self.cp_roll_perk = show;
+    if (isdefined(can))
+    {
+        can setmodel(zm_cp_can_model(show));
+    }
+    return show;
+}
+
+// self = machine struct. interact = the machine's interact.
+zm_cp_roll(interact, player, perk, valid, cost, currency)
+{
+    level endon(#"game_ended");
+    self.cp_roll_owner = player;
+    self.cp_roll_ready = 0;
+    self.cp_roll_taken = 0;
+    self.cp_roll_perk = perk;
+    self.cp_roll_start = gettime();
+
+    take_time = isdefined(level.cursed_fizz_take_time) ? level.cursed_fizz_take_time : 10;
+    height = isdefined(level.cursed_fizz_can_height) ? level.cursed_fizz_can_height : 50;
+    forward = isdefined(level.cursed_fizz_can_forward) ? level.cursed_fizz_can_forward : 18;
+    side = isdefined(level.cursed_fizz_can_side) ? level.cursed_fizz_can_side : -5;
+
+    // A can left from an earlier roll goes first.
+    if (isdefined(self.cp_roll_can))
+    {
+        self.cp_roll_can stopsounds();
+        self.cp_roll_can delete();
+        self.cp_roll_can = undefined;
+    }
+
+    // One fixed spot in front of the machine: the Wunderfizz model's forward
+    // is its front (tested: -forward put the can behind the machine).
+    mdl = self.mdl_perk_machine;
+    dir = anglestoforward(mdl.angles);
+    dir = vectornormalize((dir[0], dir[1], 0));
+    // side: + = right, - = left, as seen by a player facing the machine.
+    view_right = anglestoright(vectortoangles(dir * -1));
+    view_right = vectornormalize((view_right[0], view_right[1], 0));
+    org = mdl.origin + dir * forward + view_right * side + (0, 0, height);
+    // spawn() directly: utility::spawn_model returned nothing from here.
+    can = spawn("script_model", org);
+    if (isdefined(can))
+    {
+        // Can label faces the player (the model faces the other way).
+        can.angles = vectortoangles(dir * -1);
+        can setmodel(zm_cp_can_model(perk));
+        can thread zm_cp_can_spin(org, 1);
+    }
+    self.cp_roll_can = can;
+    face = vectortoangles(dir * -1)[1];
+    // Played from the can, so it stops when the can goes (perk taken or
+    // timed out). With the BO3 sound file: spin until the perk lands, then
+    // the wind-down.
+    if (isdefined(can))
+    {
+        can playsound(#"amb_perk_wunderfizz_purchase_oneshot");
+    }
+    else
+    {
+        playsoundatpos(org, #"amb_perk_wunderfizz_purchase_oneshot");
+    }
+    zm_cp_fizz_log(player.name + " bought, result " + perk + ", " + valid.size + " perks in roll, can " + isdefined(can) + " at " + org + ", machine " + mdl.origin + " angles " + mdl.angles + ", player " + player.origin);
+
+    // Spin: fast, then slowing down (about 4 s), like the Mystery Box.
+    // Fixed waits (no wait time read from an array).
+    last = undefined;
+    lost = 0;
+    // 20 switches, about 5 s: 11 x 0.2, 4 x 0.25, 3 x 0.3, 0.4, 0.5.
+    for (i = 0; i < 20; i++)
+    {
+        last = self zm_cp_roll_show(can, valid, last);
+        if (i < 11)
+        {
+            wait 0.2;
+        }
+        else if (i < 15)
+        {
+            wait 0.25;
+        }
+        else if (i < 18)
+        {
+            wait 0.3;
+        }
+        else if (i < 19)
+        {
+            wait 0.4;
+        }
+        else
+        {
+            wait 0.5;
+        }
+        if (zm_cp_roll_lost(player))
+        {
+            lost = 1;
+            break;
+        }
+    }
+    zm_cp_fizz_log("roll done after " + ((gettime() - self.cp_roll_start) / 1000.0) + "s, lost " + lost);
+
+    if (!lost)
+    {
+        // Result.
+        self.cp_roll_perk = perk;
+        if (isdefined(can))
+        {
+            can setmodel(zm_cp_can_model(perk));
+            // The real perk: the same can, spin stopped and set straight
+            // (label out of the machine's front), then it slowly turns half a
+            // turn (180) over the take time. When it gets there the time is
+            // up and it goes (a timer you can see). One can only: with a second
+            // can swapped in, the game lost it and it stayed on screen.
+            can notify(#"cp_can_spin_stop");
+            wait 0.15;   // the last short spin step ends first
+            if (isdefined(can))
+            {
+                can.angles = (0, face, 0);
+                can.origin = org;
+                can thread zm_cp_can_land(take_time);
+            }
+            zm_cp_fizz_log("result can " + isdefined(can));
+        }
+        self.cp_roll_ready = 1;
+        ready_start = gettime();
+        while (gettime() - ready_start < take_time * 1000 && !self.cp_roll_taken)
+        {
+            if (zm_cp_roll_lost(player))
+            {
+                break;
+            }
+            wait 0.1;
+        }
+        zm_cp_fizz_log("wait done after " + ((gettime() - ready_start) / 1000.0) + "s, taken " + self.cp_roll_taken);
+        if (self.cp_roll_taken && !zm_cp_roll_lost(player))
+        {
+            has = player zombie_perks::get_active_perks_str_array();
+            if (!(isarray(has) && arraycontains(has, perk)) && !zm_classic_perks_at_limit(player))
+            {
+                zm_cp_fizz_give(player, perk, cost, currency);
+                zm_cp_fizz_log(player.name + " took " + perk);
+            }
+            else
+            {
+                zm_cp_fizz_log(player.name + " can't take " + perk + " (has it or perk limit)");
+            }
+        }
+    }
+
+    // Hidden first, then deleted (the real perk's can stayed on screen with
+    // delete alone).
+    zm_cp_fizz_log("cleanup: can " + isdefined(can));
+    if (isdefined(can))
+    {
+        can stopsounds();
+        can hide();
+        can delete();
+    }
+    self.cp_roll_can = undefined;
+    self.cp_roll_ready = 0;
+    self.cp_roll_taken = 0;
+    self.cp_roll_perk = undefined;
+    self.cp_roll_owner = undefined;
+    zm_cp_fizz_log("machine free");
+}
+
+// self = the can (the real perk): half a turn over take_time seconds.
+zm_cp_can_land(take_time)
+{
+    self endon(#"death");
+    wait 0.05;
+    self rotateyaw(180, take_time);
+}
+
+// self = the can. Tilted, always spinning and (optionally) bobbing up and
+// down (classic style). Short 0.1 s steps, so the spin can be stopped
+// cleanly. Ends when the can is deleted or "cp_can_spin_stop".
+zm_cp_can_spin(org, tilted)
+{
+    self endon(#"death", #"cp_can_spin_stop");
+    level endon(#"game_ended");
+    tilt = isdefined(level.cursed_fizz_can_tilt) ? level.cursed_fizz_can_tilt : 15;
+    if (!tilted)
+    {
+        tilt = 0;
+    }
+    spin = isdefined(level.cursed_fizz_can_spin) ? level.cursed_fizz_can_spin : 1.5;
+    bob = isdefined(level.cursed_fizz_can_bob) ? level.cursed_fizz_can_bob : 0;
+    if (spin < 0.2)
+    {
+        spin = 0.2;
+    }
+    step_yaw = 360 * 0.1 / spin;
+    yaw = self.angles[1];
+    self.angles = (0, yaw, tilt);
+    t = 0;
+    while (true)
+    {
+        // rotateyaw (rotateto did not turn the can).
+        self rotateyaw(step_yaw, 0.1);
+        if (bob > 0)
+        {
+            // Up and down once per spin.
+            z = bob * sin(t * 360 / spin);
+            self moveto(org + (0, 0, z), 0.1);
+        }
+        t = t + 0.1;
+        wait 0.1;
+    }
+}
+
+// Prompt while rolling: the perk on show (name, icon, description). Only
+// the buyer can use it, and only when the roll has stopped.
+zm_cp_roll_hint(s, player)
+{
+    hint = {#buttoncallout:&"shared_hintstrings/perk_machine_buy", #type:"HINT_BUTTON"};
+    info = undefined;
+    if (isdefined(s.cp_roll_perk) && isarray(level._custom_perks))
+    {
+        info = level._custom_perks[s.cp_roll_perk];
+    }
+    if (isdefined(info))
+    {
+        hint.icon = info.icon;
+        hint.title = info.hint_name;
+        hint.description = info.buy_description;
+    }
+    if (!(s.cp_roll_ready && player == s.cp_roll_owner))
+    {
+        hint.interactable = 0;
+    }
+    return hint;
 }

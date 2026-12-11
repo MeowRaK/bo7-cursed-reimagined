@@ -68,10 +68,11 @@ local RELICS = {
     { id = "gramo", short = "Every shot costs 2 ammo, but all weapons deal double damage", name = "Gramophone",
       key = "zm_sat_r_mod/gramophone_modifier", stock = "Bullets deal increased damage but each shot consumes 2 bullets.",
       text = "Every shot from any weapon costs an extra round of ammo, but all your weapons deal double damage." },
-    { id = "vrill", short = "Only 4 machine-bought Perk-a-Colas; other perks stack on top", name = "Vrill Sphere",
+    { id = "vrill", short = "Mystery Box can give Monkey Bombs and Kazimirs (not while you hold one); can't craft them; T.E.D.D. rewards give them half as often", name = "Vrill Sphere",
       key = "zm_sat_r_mod/wardens_key_modifier", stock = "Players can only carry 4 Perk-a-Colas",
-      text = "You can only carry 4 Perk-a-Colas bought from perk machines. "
-          .. "Perk cans and Free Perk power-ups don't count toward the limit and stack on top." },
+      text = "The Mystery Box can give a Cymbal Monkey or an LT53 Kazimir, "
+          .. "but never one you're already holding. They can't be crafted at the crafting table. T.E.D.D. task reward chests give Monkeys and Kazimirs half as often. "
+          .. "Box Monkeys / Kazimirs by Shlogbobble." },
     { id = "elephant", short = "Health regen delay is increased to 3 seconds", name = "Stuffed Elephant",
       key = "zm_sat_r_mod/stu_ele_modifier", stock = "Health regen delay is increased",
       text = "Health regen delay is increased to 3 seconds." },
@@ -122,6 +123,9 @@ local RELICS = {
     { id = "teddy", short = "Round start delay is cut down by 75%; round-end music plays in full", name = "Teddy Bear",
       key = "zm_sat_r_mod/teddy_bear_modifier", stock = "Round start delay is cut down by 75%",
       text = "The delay between rounds is cut down by 75%, and the normal round-end music plays instead of the short one." },
+    { id = "druid", short = "No bleed-out bar. Self-revives instantly revive you.", name = "Druid Stone",
+      key = "zm_sat_r_mod/druid_stone_modifier", stock = "No bleed-out bar. Self-revives instantly revive you.",
+      text = "No bleed-out bar. Self-revives instantly revive you." },
     { id = "stone", short = "Classic Quick Revive: it revives you (3 times solo, 4 with Emergency Medkit); no self revives, Dying Wish or Equivalent Exchange", name = "Focusing Stone",
       key = "zm_sat_r_mod/focusing_stone_modifier", stock = "No Self-Revive kits",
       text = "Classic revive system. Quick Revive revives you 8 seconds after you go down and is lost when used. "
@@ -130,41 +134,9 @@ local RELICS = {
           .. "Dying Wish and Equivalent Exchange don't work. Solo: Quick Revive works without power and costs 500 (1500 co-op)." },
 }
 
--- -------------------- AUGMENT TEXT (zm_cursed_optional.gsc, perk changes) --------------------
--- New names / descriptions of the reworked augments, swapped by the same
--- cached text hooks as the relics (no timer, no menu scanning).
--- key = the game's text key; stock = the game's English text (from
--- tables/data/loaded_strings/eng/eng_global.csv), used to recognise it.
--- Set a line in AUG_SHOW to false to keep that augment's stock text; keep it
--- the same as the toggle in zm_cursed_optional.gsc (level.cur_aug_* and level.cursed_opt_perk_changes).
-local AUG_SHOW = {
-    medical_marvel   = true,
-    adrenaline       = true,
-    karmic           = true,
-    slow_death       = true,
-    partial_recovery = true,
-    icu              = true,
-    double_dealer    = true,
-    persistence      = true,
-}
-local AUG_ALL = {
-    { on = "medical_marvel", key = "zm_sat_augment/name_quickrevive_dyingwish", stock = "Dying Wish", short = "Medical Marvel" },
-    { on = "medical_marvel", key = "zm_sat_augment/desc_quickrevive_dyingwish", stock = "On lethal damage, become immune to all damage briefly and keep 1 health. Quick Revive is removed on use. This can be done up to 3 times.", short = "Slightly increases revive and health regeneration speeds." },
-    { on = "adrenaline", key = "zm_sat_augment/desc_quickrevive_adrenalinerush", stock = "Killing a Special or Elite Enemy will immediately start your health regeneration.", short = "Movement speed is increased while regenerating health." },
-    { on = "karmic", key = "zm_sat_augment/desc_quickrevive_karmicreturn", stock = "Reviving an ally heals you to full health.", short = "After reviving or being revived, both players gain increased movement speed and full health." },
-    { on = "slow_death", key = "zm_sat_augment/desc_quickrevive_slowdeath", stock = "Increase your time in last stand.", short = "Bleed out slower. After being revived, gain temporary invisibility to enemies." },
-    { on = "partial_recovery", key = "zm_sat_augment/name_quickrevive_swiftrecovery", stock = "Swift Recovery", short = "Partial Recovery" },
-    { on = "partial_recovery", key = "zm_sat_augment/desc_quickrevive_swiftrecovery", stock = "Reviving an ally increases both of your movement speeds for a short time.", short = "Regain one plate after being revived or reviving a teammate." },
-    { on = "icu", key = "zm_sat_augment/name_juggernog_ironcore", stock = "Iron Core", short = "ICU" },
-    { on = "icu", key = "zm_sat_augment/desc_juggernog_ironcore", stock = "Your health is increased when all of your Armor Plates are broken.", short = "Health regeneration starts faster at lower health." },
-    { on = "double_dealer", key = "zm_sat_augment/desc_doubletap_doubledealer", stock = "Every 4th bullet in your weapon magazine deals double damage.", short = "Every 4th bullet in your weapon magazine deals double damage. Occasionally fire two bullets for the price of one." },
-    { on = "persistence", key = "zm_sat_augment/desc_healingaura_persistence", stock = "Revived players keep all perks on their bleed-out circle.", short = "Allies revived by Healing Aura keep all of their perks." },
-}
-local AUGMENTS = {}
-for _, a in ipairs(AUG_ALL) do
-    a.name = "augment " .. a.on   -- status text uses .name
-    if AUG_SHOW[a.on] then AUGMENTS[#AUGMENTS + 1] = a end
-end
+-- Augment names / descriptions live in zm_cursed_augments_post.lua (global
+-- CursedAugmentText). This file swaps them with the same text hooks as the
+-- relics; see syncAugments() below.
 
 
 -- -------------------- SETUP --------------------
@@ -216,19 +188,9 @@ local function squash(t)
 end
 local byStock = {}
 for _, r in ipairs(RELICS) do byStock[squash(r.stock)] = r end
-for _, a in ipairs(AUGMENTS) do
-    if a.stock then byStock[squash(a.stock)] = a end
-end
 -- Augment text keys, as localize may get them (plain or as the hash value).
+-- Filled by syncAugments() from zm_cursed_augments_post.lua.
 local augByRef = {}
-for _, a in ipairs(AUGMENTS) do
-    local k = string.lower(a.key)
-    augByRef[k] = a
-    augByRef["&" .. k] = a
-    augByRef["&#" .. k] = a
-    local h = hx(a.key)
-    if h ~= nil then pcall(function() augByRef[h] = a end) end
-end
 -- Plain table lookup: no allocation per localize call.
 local function augForRef(ref)
     if ref == nil or ref ~= ref then return nil end
@@ -347,7 +309,6 @@ local byIdLookup = {}
 for _, r in ipairs(RELICS) do byIdLookup[r.id] = r end
 local byKey = {}
 for _, r in ipairs(RELICS) do byKey[string.lower(r.key)] = r end
-for _, a in ipairs(AUGMENTS) do byKey[string.lower(a.key)] = a end
 S.relicBundles = 0
 
 -- Rocket: the two Totenreich items get their loot type changed in place
@@ -766,6 +727,46 @@ S.modelSwaps = 0
 local strCache = {}
 local strCacheSize = 0
 
+-- -------------------- AUGMENT TEXT (zm_cursed_augments_post.lua) --------------------
+-- That file only holds the augment names / descriptions and puts them in
+-- the global CursedAugmentText ({ version, list }). Here they are added to
+-- the same lookups as the relics. The files can load in any order: this
+-- runs at load and again from the timer, and only does work when the
+-- augment file was (re)loaded.
+S.augCount = 0
+local function syncAugments()
+    local A = rawget(_G, "CursedAugmentText")
+    local ver = type(A) == "table" and A.version or nil
+    if ver == S.augVersion then return end
+    for k, v in pairs(byStock) do if v.isAugment then byStock[k] = nil end end
+    for k, v in pairs(byKey) do if v.isAugment then byKey[k] = nil end end
+    for k in pairs(augByRef) do augByRef[k] = nil end
+    local n = 0
+    if type(A) == "table" and type(A.list) == "table" then
+        for _, a in ipairs(A.list) do
+            if type(a) == "table" and type(a.key) == "string" and type(a.short) == "string" then
+                a.isAugment = true
+                a.name = a.name or ("augment " .. tostring(a.on))   -- status text uses .name
+                if type(a.stock) == "string" then byStock[squash(a.stock)] = a end
+                local k = string.lower(a.key)
+                byKey[k] = a
+                augByRef[k] = a
+                augByRef["&" .. k] = a
+                augByRef["&#" .. k] = a
+                local h = hx(a.key)
+                if h ~= nil then pcall(function() augByRef[h] = a end) end
+                n = n + 1
+            end
+        end
+    end
+    -- Forget cached results: a text seen before may be an augment now.
+    cache = {}; cacheSize = 0
+    strCache = {}; strCacheSize = 0
+    codeSeen = setmetatable({}, { __mode = "k" })
+    S.augVersion = ver
+    S.augCount = n
+end
+
 local function swapValue(v)
     local t = type(v)
     if t == "string" then
@@ -984,6 +985,7 @@ local function badgeLines()
     L[#L + 1] = "6 other hooks: localize " .. S.locHooks .. ", bundle " .. (S.bundleHooks or 0) .. ", model " .. S.modelHooks
         .. " (" .. tostring(S.modelLookup) .. ")  |  settings: RELIC_PATCH " .. RELIC_PATCH .. ", LOCALIZE_CODES " .. LOCALIZE_CODES
         .. ", ROCKET_SHOW_TOTENREICH " .. ROCKET_SHOW_TOTENREICH .. ", MODEL_HOOK " .. MODEL_HOOK
+        .. "  |  augment texts: " .. S.augCount
     return L
 end
 
@@ -1201,6 +1203,7 @@ local function tick()
     if S.ticks % 30 ~= 0 then return end
     -- Relic codes: at start, when going in/out of a match, and every ~10 s.
     if S.ticks == 30 or S.matchChanged or S.ticks % 600 == 0 then pcall(patchRelics) end
+    pcall(syncAugments)
     S.matchChanged = false
     if S.locHooks == 0 or S.ticks % 600 == 0 then pcall(hookLocalize) end
     if S.subHooks == 0 then pcall(hookSubscribers) end
@@ -1274,6 +1277,7 @@ end
 if old and old.clear then pcall(old.clear) end
 if old and old.restoreTypes then pcall(old.restoreTypes) end
 S.clear = clearBadge
+pcall(syncAugments)
 pcall(hookLocalize)
 pcall(hookBundles)
 pcall(hookModels)
